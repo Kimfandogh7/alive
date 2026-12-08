@@ -97,7 +97,14 @@ def render_next_prompt(did, args):
         # فقط سطورِ عنوانِ حادثهٔ باز (شماره + وضعیت) — نه کل متن حادثه‌های بسته‌شده
         titles = [l.strip() for l in inc.read_text(encoding="utf-8").splitlines()
                   if re.match(r"^##\s*\d+\)", l.strip())]
-        open_inc = [t for t in titles if any(k in t for k in ("باز", "باقی", "در حال", "TODO"))]
+        # حادثهٔ باز = عنوان + بدنه تا عنوانِ بعدی بدون «رفع/بسته»
+        bodies = re.split(r"^##\s*\d+\)", inc.read_text(encoding="utf-8"), flags=re.M)
+        open_inc = []
+        for t, body in zip(titles, bodies[1:]):
+            if "رفع" in body or "بسته" in body or "حل شد" in body:
+                continue
+            if any(k in t for k in ("باز", "باقی", "در حال", "TODO")):
+                open_inc.append(t)
         if open_inc:
             lines += ["", "## incidents.md — حوادث باز"]
             lines += open_inc[:10]
