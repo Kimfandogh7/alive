@@ -160,6 +160,8 @@ def main():
     p = sub.add_parser("post"); p.add_argument("--from", dest="sender", required=True)
     p.add_argument("--text", required=True); p.add_argument("--ref", default="")
     p.add_argument("--hop", type=int, default=0)
+    p.add_argument("--mirror", action="store_true",
+                   help="این ردیف از کانال دیگری آینه شده — برنگردان")
 
     r = sub.add_parser("read"); r.add_argument("--since", type=int, default=0)
     r.add_argument("--sync", action="store_true")
