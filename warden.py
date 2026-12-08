@@ -61,17 +61,20 @@ def log(line):
 
 
 def notify(text, key, quiet=False):
-    """پیام به مالک، با ضدتکرار بر اساس کلید."""
+    """پیام به مالک، با ضدتکرار بر اساس کلید.
+
+    درس ۲۸ (باگِ واقعیِ پیداشده): نباید *پیش از* ارسال «فرستاده‌شده» را علامت زد، چون یک
+    SSL EOF یا گیر کردنِ تلگرام باعث می‌شد هشدارِ بودجهٔ ۵/۲ دقیقه برای همیشه گم شود. حالا
+    فقط وقتی `send` موفق باشد علامت می‌زنیم؛ وگرنه بارِ بعد دوباره تلاش می‌کند.
+    """
     st = load(STATE, {}) or {}
     sent = st.get("sent", {})
     last = sent.get(key, 0)
     if time.time() - last < REPEAT_AFTER:
         log(f"skip(anti-repeat) {key}")
         return False
-    st["sent"] = sent
-    st["sent"][key] = time.time()
-    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    ok = False
     if not quiet:
         try:
             sys.path.insert(0, str(BASE))
@@ -82,13 +85,22 @@ def notify(text, key, quiet=False):
                     if line.startswith("TELEGRAM_BOT_TOKEN="):
                         token = line.split("=", 1)[1].strip().strip("\"' ")
                         break
-            TelegramClient(token).send_message(OWNER, text)
-            log(f"notify {key}: {text[:60]}")
+            res = TelegramClient(token).send_message(OWNER, text)
+            # `_call` خودِ result را برمی‌گرداند و در خطا استثنا می‌دهد؛ ولی برای احتیاط:
+            # اگر result خالی/نامعتبر بود، نگهش نمی‌داریم تا هشدارِ بودجه گم نشود.
+            ok = bool(res and (res.get("message_id") if isinstance(res, dict) else True))
+            log(f"notify {key}: {'ok' if ok else 'no-result'} — {text[:60]}")
         except Exception as e:
+            ok = False
             log(f"notify FAILED {key}: {e}")
-    else:
+
+    if ok:
+        st["sent"] = sent
+        st["sent"][key] = time.time()
+        STATE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+    elif quiet:
         log(f"(quiet) {text[:80]}")
-    return True
+    return ok
 
 
 

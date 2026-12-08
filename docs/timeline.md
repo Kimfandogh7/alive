@@ -133,7 +133,7 @@
 
 
 ## ۲۳:۰۰ — بیدار: سوراخ‌های پرامپت، باگِ هشدار، و درسِ کارِ تکراری
-- **پرامپت‌ها (۵۳۸/۵۵۴):** ساخت [`docs/prompts/captcha-login.md`](docs/prompts/captcha-login.md)؛
+- **پرامپت‌ها (۵۳۸/۵۵۴):** ساخت [`docs/prompts/captcha-login.md`](prompts/captcha-login.md)؛
   به‌روز‌رسانیِ بندِ کپچای `onboarding-dynamic.md` (اجازهٔ ۴۱۸/۴۳۰ فقط در محیطِ ایزوله)؛
   `perfect-short.txt` ۱۷/۱۷ → ۲۷/۲۷؛ شاخهٔ ۹ در `docs/troubleshooting.md`؛ خطّ در `START.md`.
 - **درس ۲۸ (باگِ واقعی):** `alerts.py` بی‌شرط هشدار را «فرستاده‌شده» علامت می‌زد؛ با یک EOFِ گذرای
