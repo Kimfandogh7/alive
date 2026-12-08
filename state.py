@@ -92,9 +92,15 @@ def collect():
         n_turns = sum(1 for l in turns.read_text(encoding="utf-8").splitlines() if l.strip())
 
     alive = proc_alive("bridge.py") and proc_alive("clock.py")
+    status = "online" if alive else "offline"
+    # قصدِ صریح: اگر مالک/بدن بگوید آفلاین است، همان ثبت شود (پروسه‌ها روشن است ولی بدن ترجیح داده
+    # خاموش باشد — مثلاً پایان بودجه). بدون این، state فقط زنده‌بودن پروسه را می‌داند.
+    forced = (os.environ.get("ALIVE_STATUS") or "").strip().lower()
+    if forced in ("online", "offline"):
+        status = forced
     return {
         "agent": AGENT,
-        "status": "online" if alive else "offline",
+        "status": status,
         "online_since": (session.get("started_at") or "")[:16],
         "left_min": round(float(clock.get("budget_left_min", 0)), 1),
         "heartbeat_utc": hb.get("now", ""),
