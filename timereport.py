@@ -80,6 +80,31 @@ def build():
     return "\n".join(lines)
 
 
+
+
+def latency_report(workdir="run"):
+    """فاصلهٔ «رسیدن پیام» تا «ارسال پاسخ» برای هر پاسخ — عدد واقعی، نه حس."""
+    import json
+    from datetime import datetime, timezone
+    import os
+    inbox = os.path.join(workdir, "inbox.jsonl")
+    outbox = os.path.join(workdir, "outbox.jsonl")
+    if not (os.path.exists(inbox) and os.path.exists(outbox)):
+        return []
+    ins = [json.loads(l) for l in open(inbox, encoding="utf-8") if l.strip()]
+    outs = [json.loads(l) for l in open(outbox, encoding="utf-8") if l.strip()]
+    def t(x):
+        return datetime.fromisoformat(x["ts"].replace("Z", "+00:00"))
+    res = []
+    for o in outs:
+        prior = [i for i in ins if t(i) <= t(o) and i.get("chat_id") == o.get("chat_id")]
+        if not prior:
+            continue
+        wait = (t(o) - t(prior[-1])).total_seconds()
+        res.append(round(wait, 1))
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--send", action="store_true")
