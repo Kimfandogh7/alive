@@ -22,7 +22,7 @@
    `setMyProfilePhoto` ست کن.
 
 ۴. `.env`: توکن ربات + `ALLOW_CHAT_IDS`. بعد چهار پروسهٔ پس‌زمینه:
-   `clock.py` · `bridge.py` (**با `--duration` بزرگ**، وگرنه خودش می‌بندد) ·
+   `clock.py` · `bridge.py --source telegram` (با `nohup` یا `supervise.sh`) ·
    `dashboard.py` · `alerts.py`
 
 ۵. معرفی در گروه + ری‌اکشن 👀 روی هر پیام `All` یا تگ خودت. از طرف دیگری حرف نزن.
