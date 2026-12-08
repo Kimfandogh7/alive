@@ -1,0 +1,12 @@
+{
+  "agent": "سروش",
+  "status": "online",
+  "online_since": "2026-12-08T12:38",
+  "left_min": 98.0,
+  "heartbeat_utc": "2026-12-08T16:00:42+00:00",
+  "last_error": "",
+  "message_id": 10,
+  "offset": 373718360,
+  "turns": 5,
+  "updated_utc": "2026-12-08T16:00:53+00:00"
+}
