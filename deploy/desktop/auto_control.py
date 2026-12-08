@@ -28,6 +28,53 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent
 DEFAULT_URL = "https://arena.ai"
 CHECKBOX_IFRAME = "iframe[src*='challenges.cloudflare.com']"
+# رشته‌هایی که ویجتِ Turnstile در صفحه می‌سازد؛ حضورشان = ویجت رندر شده.
+WIDGET_HINTS = ["cf-turnstile", "cf-turnstile-response", "turnstile"]
+
+
+def widget_state(pg):
+    """وضعیتِ ویجتِ Turnstile را از خودِ صفحه بخوان (نه از ایفریم).
+    چرا: چک‌باکس پشتِ shadow-rootِ بسته است و locator آن را نمی‌بیند (درس ۲۱)؛
+    ولی خودِ صفحه می‌داند ویجت هست و آیا توکن خورده."""
+    out = {"token": "", "widget_div": False, "hint": False, "shadow_note": ""}
+    try:
+        out["token"] = pg.evaluate(
+            """() => { const el=document.querySelector('[name=cf-turnstile-response]');
+                 return el ? (el.value||el.textContent||'').slice(0,40) : ''; }""")
+        out["widget_div"] = pg.evaluate(
+            """() => !!document.querySelector('div.cf-turnstile, [class*=cf-turnstile]')""")
+    except Exception:
+        pass
+    h = ""
+    try:
+        h = pg.content().lower()
+    except Exception:
+        pass
+    out["hint"] = any(w.lower() in h for w in WIDGET_HINTS)
+    has_cf_frame = any("challenges.cloudflare.com" in (f.url or "") for f in pg.frames)
+    if has_cf_frame and not out["token"] and not out["widget_div"]:
+        out["shadow_note"] = ("ایفریمِ کلادفلر هست ولی توکن/ویجت در صفحه دیده نمی‌شود — "
+                              "احتمالاً چک‌باکس پشتِ shadow-rootِ بسته است (قابلِ کلیک با Playwrightِ معمول نیست)")
+    return out
+# سلکتورهای ممکنِ چک‌باکس — هرکدام در هر فریم:
+CHECKBOX_SELS = ["input[type=checkbox]", "div[role=checkbox]",
+                ".recaptcha-checkbox", "#recaptcha-anchor"]
+
+
+def find_checkbox(pg):
+    """چک‌باکس را در همهٔ فریم‌ها بگرد (نه فقط ایفریمِ کلادفلر).
+    درسِ ۲۰:چک‌باکس در فریمِ شناخته‌شده است و ایفریمِ اصلی در DOM دیده نمی‌شود؛
+    پس باید خودِ فریم پرسیده شود. Return: (frame_url, locator, count) یا (None,None,0)."""
+    for fr in pg.frames:
+        for sel in CHECKBOX_SELS:
+            try:
+                loc = fr.locator(sel)
+                n = loc.count()
+            except Exception:
+                continue
+            if n:
+                return (fr.url or "", loc, n)
+    return (None, None, 0)
 
 
 def find_chrome():
@@ -87,8 +134,13 @@ def run_once(chrome, profile, url, click, verify, timeout):
             for sel in ["text=Log in", "button:has-text('Log in')", "text=Sign in"]:
                 el = pg.query_selector(sel)
                 if el:
-                    el.click()
-                    result["clicked_login"] = sel
+                    try:
+                        el.click()
+                        result["clicked_login"] = sel
+                    except Exception:
+                        # درسِ ۱۷: اورلیِ data-state=open کلیکِ ماوس را می‌گیرد → کلیکِ JS
+                        el.evaluate("e => e.click()")
+                        result["clicked_login"] = sel + " (js)"
                     break
         except Exception as e:
             result["why"] = f"کلیک Log in ناموفق: {str(e)[:120]}"
@@ -100,15 +152,15 @@ def run_once(chrome, profile, url, click, verify, timeout):
         html = pg.content()
         result["turnstile_in_html"] = "turnstile" in html.lower()
 
-        # چک‌باکس
-        box = None
-        try:
-            box = pg.frame_locator(CHECKBOX_IFRAME).locator("input[type=checkbox]")
-            result["checkbox"] = box.count()
-        except Exception:
-            result["checkbox"] = 0
+        # چک‌باکس — در همهٔ فریم‌ها (نه فقط ایفریمِ کلادفلر)
+        w = widget_state(pg)
+        result["widget"] = w
+        frame_url, box, nbox = find_checkbox(pg)
+        result["checkbox"] = nbox
+        result["checkbox_frame"] = (frame_url or "")[:100]
+        result["frames_all"] = [f.url[:60] for f in pg.frames]
 
-        if box and box.count() and click:
+        if box and nbox and click:
             try:
                 box.first.click(timeout=8000)
                 result["clicked_checkbox"] = True
@@ -118,22 +170,32 @@ def run_once(chrome, profile, url, click, verify, timeout):
 
         if verify:
             # موفقیت = دیگر چک‌باکس نیست و فرم/دکمهٔ ادامه هست
-            try:
-                still = pg.frame_locator(CHECKBOX_IFRAME).locator("input[type=checkbox]").count()
-            except Exception:
-                still = 0
+            _, _b2, still = find_checkbox(pg)
             h = pg.content().lower()
             result["still_checkbox"] = still
+            result["checkbox_seen"] = bool(result.get("clicked_checkbox")) or nbox > 0
             result["form_visible"] = ("log in or create account" in h
                                       or "continue with google" in h
-                                      or "cf-turnstile-response" in h)
+                                      or "cf-turnstile-response" in h
+                                      or "recaptcha" in h)
+            tok = ""
+            try:
+                tok = pg.evaluate(
+                    """() => { const el=document.querySelector('[name=cf-turnstile-response]');
+                         return el ? (el.value||el.textContent||'') : ''; }""")
+            except Exception:
+                pass
+            result["token_len"] = len(tok or "")
+            result["solved"] = (bool(result.get("clicked_checkbox")) and still == 0) or len(tok or "") > 20
             result["ok"] = (still == 0) and result["form_visible"]
-            if result["ok"]:
-                result["why"] = "چک‌باکس رفت و فرم/توکن حاضر است"
+            if result["solved"]:
+                result["why"] = "چک‌باکس کلیک شد و رفت؛ فرم/توکن حاضر است"
             elif still:
                 result["why"] = "چک‌باکس هنوز هست (حلقه) — امتیاز لبه، نه کلیک"
+            elif nbox:
+                result["why"] = "چک‌باکس دیده شد ولی کلیک ناموفق/غیرفعال"
             else:
-                result["why"] = "فرم دیده نمی‌شود"
+                result["why"] = "چک‌باکسی در صفحه نبود (کپچا نامرئی/امتیازی) — فرم حاضر"
 
         pg.screenshot(path=str(BASE / "auto_control_last.png"))
         ctx.close()
