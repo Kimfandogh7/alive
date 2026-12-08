@@ -58,6 +58,19 @@ def read_text(path, label):
     return Path(path).read_text(encoding="utf-8").strip()
 
 
+def refresh_state():
+    """پایان هر نوبت: state/<agent>.json را تازه کن تا warden/dashboard ببینند.
+
+    نقش بیدار در تقسیم کار (پیام ۲۹۳ گروه): state.py --write را از فرمان پایان نوبت صدا بزن.
+    هیچ رازی در state نیست (فقط عدد/ساعت)؛ اگر state.py نبود، بی‌صدا رد شو.
+    """
+    sp = BASE / "state.py"
+    if not sp.exists():
+        return None
+    r = sh([sys.executable, str(sp), "--write"], check=False)
+    return (r.returncode == 0, (r.stdout or "").strip().splitlines()[-1] if r.stdout.strip() else "")
+
+
 def _head_hashes():
     h = sh(["git", "rev-parse", "--short", "HEAD"]).stdout.strip()
     o = sh(["git", "fetch", "origin", "main"], check=False)
@@ -153,18 +166,24 @@ def commit_and_push(no, title, body):
     dirty = sh(["git", "status", "--porcelain"]).stdout.strip()
     if dirty:
         # فقط دفتر و مستنداتِ همین بدن را می‌گیریم؛ اگر فایلِ دیگری کثیف بود، توقف کن
-        allowed = ("run/", "docs/", "status/", "tools/")
-        tracked = set(sh(["git", "ls-files"]).stdout.split())
+        allowed = ("run/", "docs/", "status/", "tools/", "state/")
+        tracked = set(sh(["git", "ls-files", "-z"]).stdout.split("\0"))
         bad = []
-        for l in dirty.splitlines():
-            # برچسب وضعیت می‌تواند یک یا دو کاراکتر باشد؛ تا اولین فاصله
-            parts = l.split()
-            path = parts[-1] if len(parts) > 1 else l
-            path = path.split(" -> ")[-1].strip()
+        # porcelain -z: بدون quote، جداکننده NUL — مسیرهای فارسی درست خوانده می‌شوند
+        raw = sh(["git", "status", "--porcelain", "-z"]).stdout
+        entries = [e for e in raw.split("\0") if e]
+        skip_next = False
+        for e in entries:
+            if skip_next:          # مسیر مقصدِ rename — خودش در ورودی بعدی نیست
+                skip_next = False
+                continue
+            path = e[3:] if len(e) > 3 else e
+            if e.startswith(("R", "C")):
+                skip_next = True   # ورودی بعدی، مسیر جدید است
             # مجاز: فایل تازه در پوشه‌های بدنه، یا ویرایشِ فایلِ از قبلِ ردیابی‌شده
             if path.startswith(allowed) or path in tracked:
                 continue
-            bad.append(path or l)
+            bad.append(path or e)
         if bad:
             raise SystemExit("گیت کثیف است (فایل بیرون از run/ و docs/): " + ", ".join(bad[:3]))
         sh(["git", "add", "-A"], check=True)
@@ -209,6 +228,7 @@ def main(argv=None):
     ap.add_argument("--mark-upto", type=int, default=0)
     ap.add_argument("--commit", action="store_true", help="کامیت + push روی main")
     ap.add_argument("--sync", action="store_true", help="فقط ثبت، بدون کامیت")
+    ap.add_argument("--no-state", action="store_true", help="تازه‌کردن state را رد کن")
     ap.add_argument("--handoff", action="store_true",
                     help="فقط خواندن run/next-prompt.md و چاپش (برای زنجیرهٔ fast_reply)")
     ap.add_argument("--status", action="store_true")
@@ -258,10 +278,19 @@ def main(argv=None):
         "commit": None,
     }
 
+    # state را قبل از commit می‌نویسیم تا همان کامیت روی main ببرد (ناظر آن را می‌بیند).
+    state_note = ""
+    if not a.no_state:
+        st = refresh_state()
+        if st and st[0]:
+            state_note = st[1]
+        elif st:
+            state_note = "state: خطا"
+
     commit = None
     if a.commit:
         if not a.sync:
-            commit = commit_and_push(no, title, f"did:\n{did}\n\nreply_chars: {len(reply)}")
+            commit = commit_and_push(no, title, f"did:\n{did}\n\nreply_chars: {len(reply)}\n\nstate: {state_note}")
             payload["commit"] = commit
             try:
                 payload["remote_main"] = push()
@@ -276,8 +305,12 @@ def main(argv=None):
     np_path = RUN / "next-prompt.md"
     np_path.write_text(render_next_prompt(did, a), encoding="utf-8")
 
+    if not a.no_state:
+        st = refresh_state()  # نوشتن نهایی محلی با turns این نوبت
+        if st and st[0] and not state_note:
+            state_note = st[1]
     print(f"✅ turn {no} ثبت شد · commit={commit or '—'} · "
-          f"reply={len(reply)} کاراکتر · mark_upto={a.mark_upto} · next-prompt={np_path}")
+          f"reply={len(reply)} کاراکتر · mark_upto={a.mark_upto} · {state_note} · next-prompt={np_path}")
     if a.handoff:
         print("\n── next-prompt ──")
         print(np_path.read_text(encoding="utf-8").strip())
