@@ -51,13 +51,15 @@ BROADCAST_WORDS = ("all", "همه", "everyone")
 
 
 def _agents():
-    """نگاشت نام فارسی ایجنت‌ها به یوزرنیم ربات — از run/agents.json (اختیاری)."""
-    try:
-        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run", "agents.json")
-        if os.path.exists(p):
-            return json.load(open(p, encoding="utf-8"))
-    except Exception:
-        pass
+    """نگاشت نام فارسی ایجنت‌ها به یوزرنیم ربات — اول run/agents.json، بعد docs/agents.json."""
+    base = os.path.dirname(os.path.abspath(__file__))
+    for rel in (("run", "agents.json"), ("docs", "agents.json")):
+        try:
+            p = os.path.join(base, *rel)
+            if os.path.exists(p):
+                return json.load(open(p, encoding="utf-8"))
+        except Exception:
+            pass
     return {}
 
 
@@ -75,6 +77,10 @@ def addressed_to(msg, username, my_name=None):
     low = text.lower()
     agents = {k.lower(): v.lower() for k, v in _agents().items()}
     me_names = {n for n in ((username or "").lower(), (my_name or "").lower()) if n}
+    if username:
+        for k, v in agents.items():
+            if v == username.lower():
+                me_names.add(k)
 
     # جداسازی دو طرف فلش
     head = tail = None
@@ -111,12 +117,16 @@ def addressed_to(msg, username, my_name=None):
     if is_broadcast(head) or is_broadcast(tail):
         return "all"
 
-    # ۲) خطاب به من — «@Pinterest_dlBot → …» یا «آوا → سروش: …»
-    if is_me(head) or is_me(tail):
+    # ۲) وقتی بعد از فلش صریحاً خطاب به کس دیگری است («پاسبان → آوا: …»)، مال من نیست
+    if is_me(tail):
         return "solo"
+    if is_other_agent(tail):
+        return "none"
 
-    # ۳) خطاب به ایجنت دیگر
-    if is_other_agent(tail) or is_other_agent(head):
+    # ۳) تک‌طرفه یا @username ابتدای خط («@Fandoghagent2_bot → …» یا «پاسبان → …»)
+    if is_me(head):
+        return "solo"
+    if is_other_agent(head):
         return "none"
 
     # ۴) فرم قدیمی @username در متن
