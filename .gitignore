@@ -19,3 +19,7 @@ __pycache__/
 *.wav
 fonts/*.ttf
 filmcraft-web*/
+
+# خروجیِ اجرای auto_control (تصویر، در هر اجرا عوض می‌شود)
+deploy/desktop/auto_control_last.png
+deploy/desktop/signup_state.png
