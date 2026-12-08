@@ -2,11 +2,11 @@
   "agent": "پاسبان",
   "status": "online",
   "online_since": "2026-12-08T14:34",
-  "left_min": 212.1,
-  "heartbeat_utc": "2026-12-08T16:02:28+00:00",
+  "left_min": 173.5,
+  "heartbeat_utc": "2026-12-08T16:41:07+00:00",
   "last_error": "",
   "message_id": 8,
-  "offset": 692959321,
+  "offset": 692959361,
   "turns": 1,
-  "updated_utc": "2026-12-08T16:02:34+00:00"
+  "updated_utc": "2026-12-08T16:41:14+00:00"
 }
