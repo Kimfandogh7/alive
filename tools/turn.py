@@ -94,11 +94,15 @@ def render_next_prompt(did, args):
 
     inc = BASE / "docs" / "incidents.md"
     if inc.exists():
-        pend = [l.strip() for l in inc.read_text(encoding="utf-8").splitlines()
-                if ("باز" in l or "باقی" in l or "TODO" in l or "بررسی" in l)]
-        if pend:
-            lines += ["", "## incidents.md — سطور باز"]
-            lines += pend[:15]
+        # فقط سطورِ عنوانِ حادثهٔ باز (شماره + وضعیت) — نه کل متن حادثه‌های بسته‌شده
+        titles = [l.strip() for l in inc.read_text(encoding="utf-8").splitlines()
+                  if re.match(r"^##\s*\d+\)", l.strip())]
+        open_inc = [t for t in titles if any(k in t for k in ("باز", "باقی", "در حال", "TODO"))]
+        if open_inc:
+            lines += ["", "## incidents.md — حوادث باز"]
+            lines += open_inc[:10]
+        elif titles:
+            lines += ["", f"## incidents.md — {len(titles)} حادثه (همه بسته)"]
     return "\n".join(lines) + "\n"
 
 
