@@ -52,13 +52,11 @@ def find_chrome():
     return ""
 
 
-def ipv4_first_args(ipv4):
-    """مرورگر را به IPv4 بزن — در سندباکس‌ها IPv6 روت نمی‌شود (curl -6 → 000)."""
-    a = ["--no-sandbox", "--disable-blink-features=AutomationControlled",
-         "--window-size=1280,900", "--disable-gpu"]
-    if ipv4:
-        a.append(f"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE {ipv4}")
-    return a
+def browser_args():
+    """آرگومان‌های پایه. عمداً بدون پرچمِ «اجبار IPv4»: تست شد و باعث مکثِ لود شد
+    (`MAP arena.ai 104.18.15.206` → هیچ تلاشی در ۱۱۰ ثانیه کامل نشد)، پس از ابزار حذف شد."""
+    return ["--no-sandbox", "--disable-blink-features=AutomationControlled",
+            "--window-size=1280,900", "--disable-gpu"]
 
 
 def run_once(chrome, profile, url, click, verify, timeout):
@@ -70,7 +68,7 @@ def run_once(chrome, profile, url, click, verify, timeout):
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
             user_data_dir=profile, executable_path=chrome, headless=False, env=env,
-            args=ipv4_first_args(os.environ.get("FORCE_IPV4", "")),
+            args=browser_args(),
         )
         pg = ctx.pages[0] if ctx.pages else ctx.new_page()
         pg.set_default_timeout(timeout * 1000)
