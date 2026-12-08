@@ -45,8 +45,8 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def sh(args, cwd=BASE, check=False):
-    r = subprocess.run(args, cwd=str(cwd), capture_output=True, text=True)
+def sh(args, cwd=BASE, check=False, env=None):
+    r = subprocess.run(args, cwd=str(cwd), capture_output=True, text=True, env=env)
     if check and r.returncode != 0:
         raise RuntimeError(f"{' '.join(args)}: {(r.stderr or r.stdout).strip()[:400]}")
     return r
@@ -81,12 +81,32 @@ def record(payload):
     return payload
 
 
+def guard_repo():
+    """محافظ مخزن قبل از کامیت — خروج غیرصفر یعنی توقف."""
+    g = BASE / "guard_repo.py"
+    if not g.exists():
+        return True
+    r = sh([sys.executable, str(g)], check=False)
+    if r.returncode != 0:
+        print((r.stdout or "") + (r.stderr or ""), file=sys.stderr)
+    return r.returncode == 0
+
+
 def commit_and_push(no, title, body):
+    if not guard_repo():
+        raise SystemExit("guard_repo.py ایراد گرفت — کامیت نشد. اول محافظ را برطرف کن.")
     dirty = sh(["git", "status", "--porcelain"]).stdout.strip()
     if dirty:
         # فقط دفتر و مستنداتِ همین بدن را می‌گیریم؛ اگر فایلِ دیگری کثیف بود، توقف کن
         allowed = ("run/", "docs/", "status/", "tools/")
-        bad = [l for l in dirty.splitlines() if not l[3:].startswith(allowed)]
+        bad = []
+        for l in dirty.splitlines():
+            # قالب porcelain: XY<space>PATH (دو کاراکتر وضعیت + یک فاصله)
+            # برچسب وضعیت می‌تواند یک یا دو کاراکتر باشد؛ پس از اولین فاصله
+            path = l.split(" ", 1)[1] if " " in l else l
+            path = path.split(" -> ")[-1].strip()
+            if not path.startswith(allowed):
+                bad.append(path or l)
         if bad:
             raise SystemExit("گیت کثیف است (فایل بیرون از run/ و docs/): " + ", ".join(bad[:3]))
         sh(["git", "add", "-A"], check=True)
@@ -105,7 +125,7 @@ def commit_and_push(no, title, body):
 def push():
     env = dict(os.environ)
     env.setdefault("GIT_TERMINAL_PROMPT", "0")
-    r = sh(["git", "push", "origin", "HEAD:main"], check=False)
+    r = sh(["git", "push", "origin", "HEAD:main"], check=False, env=env)
     if r.returncode != 0:
         # تلاش دوم با rebase روی mainِ تازه
         sh(["git", "fetch", "origin", "main"], check=False)
@@ -113,10 +133,10 @@ def push():
         if rr.returncode != 0:
             sh(["git", "rebase", "--abort"], check=False)
             raise SystemExit("push شکست خورد و rebase هم نشد — دستی نگاه کن.")
-        r = sh(["git", "push", "origin", "HEAD:main"], check=False)
+        r = sh(["git", "push", "origin", "HEAD:main"], check=False, env=env)
         if r.returncode != 0:
             raise SystemExit(f"push شکست خورد: {(r.stderr or r.stdout).strip()[:400]}")
-    return sh(["git", "rev-parse", "--short", "origin/main"]).stdout.strip()
+    return sh(["git", "rev-parse", "--short", "origin/main"], env=env).stdout.strip()
 
 
 def main(argv=None):
@@ -144,7 +164,7 @@ def main(argv=None):
                 last = json.loads(lines[-1])
         print(f"turns: {n}")
         if last:
-            print(f"آخرین: turn {last.get('turn')} · {last.get('committed_at')} · "
+            print(f"آخرین: turn {last.get('turn')} · {last.get('recorded_at')} · "
                   f"commit={last.get('commit')} · reply_chars={len(last.get('reply', ''))}")
         return 0
 
@@ -184,10 +204,19 @@ def main(argv=None):
     if a.mark_upto > 0:
         (RUN / "inbox_seen.txt").write_text(str(a.mark_upto), encoding="utf-8")
 
+    # پرامپتِ بدنِ بعدی: فقط فهرست کوتاه کارهای باز — نه تکرار کردنِ پیام‌ها.
+    open_items = [l for l in did.splitlines() if l.strip().startswith(("-", "*"))]
+    np_path = RUN / "next-prompt.md"
+    np_path.write_text(
+        "# کارهای باز برای بدن بعدی\n\n"
+        + ("\n".join(open_items[:20]) if open_items else "(فهرستی ثبت نشد — خودت از main بخوان)") + "\n",
+        encoding="utf-8")
+
     print(f"✅ turn {no} ثبت شد · commit={commit or '—'} · "
-          f"reply={len(reply)} کاراکتر · mark_upto={a.mark_upto}")
+          f"reply={len(reply)} کاراکتر · mark_upto={a.mark_upto} · next-prompt={np_path}")
     if payload.get("push_error"):
         print(f"⚠️ push: {payload['push_error']}")
+        return 1
     return 0
 
 
