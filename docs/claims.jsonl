@@ -70,3 +70,5 @@
 {"ts": "2026-12-08T21:58:43.639519+00:00", "agent": "Bidar", "path": "deploy/desktop/auto_control.py", "note": "release", "released": true}
 {"ts": "2026-12-08T22:15:08.647693+00:00", "agent": "Bidar", "path": "alerts.py", "note": "", "released": false}
 {"ts": "2026-12-08T22:15:08.756956+00:00", "agent": "Bidar", "path": "alerts.py", "note": "release", "released": true}
+{"ts": "2026-12-08T22:19:27.911281+00:00", "agent": "Bidar", "path": "docs/prompts/captcha-login.md", "note": "", "released": false}
+{"ts": "2026-12-08T22:19:27.977217+00:00", "agent": "Bidar", "path": "docs/prompts/captcha-login.md", "note": "release", "released": true}
