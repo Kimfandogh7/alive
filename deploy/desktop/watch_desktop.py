@@ -55,8 +55,11 @@ def ensure_x11vnc():
         return
     log("x11vnc مرده — بالا می‌آورم")
     subprocess.Popen(
+        # سرعت: ‎-noxdamage حذف شد (کل صفحه را می‌فرستاد = کند). فقط گزینه‌هایی که
+        # این نسخهٔ x11vnc می‌پذیرد (-threads/-speeds در این نسخه unrecognized بودند).
         f"setsid nohup x11vnc -display :99 -forever -shared -rfbauth /home/user/.vnc/passwd "
-        f"-rfbport {VNC_PORT} -localhost -noxdamage > {RUN}/x11vnc.log 2>&1 &", shell=True)
+        f"-rfbport {VNC_PORT} -localhost -wait 15 -defer 5 "
+        f"> {RUN}/x11vnc.log 2>&1 &", shell=True)
     time.sleep(3)
 
 
@@ -194,7 +197,7 @@ def cycle(report=False):
     FAILS.write_text("0")
     url = new_tunnel()
     if url:
-        msg = (f"🖥 دسکتاپ آماده است\n{url}/vnc.html?autoconnect=1&resize=scale&quality=2&compression=9\n"
+        msg = (f"🖥 دسکتاپ آماده است\n{url}/vnc.html?autoconnect=1&resize=scale&quality=6&compression=2\n"
                f"🔑 رمز: {PASS}")
         sent = notify(msg)
         return url, sent
