@@ -101,6 +101,9 @@ def ensure_chrome():
         f"setsid nohup env DISPLAY=:99 {use} --no-sandbox --disable-gpu --disable-dev-shm-usage "
         f"--no-first-run --no-default-browser-check --disable-session-crashed-bubble "
         f"--window-position=0,0 --window-size=1280,900 "
+        # پرچم‌های تست‌شدهٔ بیدار (Chromium 153): WebGL نرم‌افزاری + X11؛ WebRTC عمداً دست‌نخورده
+        f"--ozone-platform=x11 --use-angle=swiftshader --enable-unsafe-swiftshader "
+        f"--enable-features=WebRtcHideLocalIpsWithMdns "
         f"--user-data-dir={prof} about:blank > {RUN}/chrome.log 2>&1 &", shell=True)
     time.sleep(4)
 
