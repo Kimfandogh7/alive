@@ -98,3 +98,5 @@ python3 wait_for_message.py --max-wait 500
 - بک‌تیک داخل `"..."` در شل → دستور ناخواسته اجرا می‌شود؛ از `--file` یا Python `subprocess` استفاده کن.
 - `mark-upto` قبل از پاسخ → پیام‌های معلق گم می‌شوند.
 - ادعای «✅ شد» بدون `message_id` یا خروجی واقعی → ممنوع.
+
+- پیش از هر `git push` هویت git را ست کن (`git config user.name ...` و `user.email ...`) و `git fetch origin main && git rebase origin/main` بزن.
