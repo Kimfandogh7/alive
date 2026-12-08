@@ -24,6 +24,7 @@ HERE = Path(__file__).resolve().parent
 BASE = Path("/home/user/agent_loop")
 RUN = BASE / "run"
 INBOX = RUN / "inbox.jsonl"
+OUTBOX = RUN / "outbox.jsonl"
 STATE = RUN / "mirror_state.json"
 BUS_PY = HERE / "bus.py"
 GROUP = -1005894331332
@@ -37,7 +38,7 @@ def load_state():
             return json.loads(STATE.read_text())
         except Exception:
             pass
-    return {"tg_upto": 0, "bus_upto": 0}
+    return {"tg_upto": 0, "bus_upto": 0, "out_upto": 0, "sent": []}
 
 
 def save_state(s):
@@ -50,6 +51,20 @@ def inbox_rows():
         return []
     out = []
     for line in INBOX.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            try:
+                out.append(json.loads(line))
+            except Exception:
+                continue
+    return out
+
+
+def outbox_rows():
+    if not OUTBOX.exists():
+        return []
+    out = []
+    for line in OUTBOX.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line:
             try:
@@ -121,6 +136,22 @@ def cycle(st):
         ok, out = post_bus(f"{text}")
         if ok:
             print(f"  → bus: {text[:60]}")
+            did += 1
+
+    # ── ۱.۵) پیام‌های خودم در گروه → اتوبوس (تا تاریخچهٔ کامل شود)
+    outs = outbox_rows()
+    for i, r in enumerate(outs):
+        if i < st.get("out_upto", 0):
+            continue
+        st["out_upto"] = i + 1
+        if r.get("chat_id") != GROUP:
+            continue
+        text = (r.get("text") or "").strip()
+        if not text:
+            continue
+        ok, _ = post_bus(f"{ME}: {text}")
+        if ok:
+            print(f"  → bus (من): {text[:50]}")
             did += 1
 
     # ── ۲) اتوبوس → تلگرام
