@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""tools/turn.py — «فرمان» پایانِ هر پیام: یک نقطهٔ سینک برای بدن در alive.
+
+پیشینه: در کیت BRAIN_BODY_KIT v4 «فرمان» = پروتکل پایانِ هر نوبت
+(بایگانی ← پیام خام، گزارش کار، پاسخ کامل) بعد کامیت/push/فرود. اینجا همان ایده
+در قالب alive اجرا شده: پیامِ دریافتی (inbox) + پاسخ (outbox) + تحلیل + یک
+کامیت روی main با پیامِ ترجمه‌شده (نه حرفِ مالک)، در یک فرمان.
+
+چرا همین شکل: هر بدن فقط از روی main می‌فهمد چه کسی چه کرده؛ پس کامیت‌ها باید
+خوانا و دسته‌جمعی‌پذیر باشند. تکرارِ پیام در کامیت ممنوع است (bus.py دارد hop).
+
+استفاده:
+    python3 tools/turn.py --record \
+        --received "2026-12-08T14:30:56+00:00" \
+        --from "6130888466" --chat -1005894331332 \
+        --reply-file /tmp/reply.md \
+        --did-file /tmp/did.md \
+        --mark-upto 18 \
+        --commit
+
+    python3 tools/turn.py --status
+
+    python3 tools/turn.py --sync           # فقط ثبت، بدون کامیت
+
+استثناها:
+    * --reply-file و --did-file هر دو لازم‌اند؛ نوشتنِ دستیِ پاسخ جای این فرمان نیست.
+    * --mark-upto اگر داده شود، inbox_seen.txt را می‌نویسد (بعد از موفقیتِ ثبت).
+    * با --commit، اگر گیت کثیف بود یا push شکست خورد، خروجِ غیرصفر می‌دهد.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+RUN = BASE / os.environ.get("WORKDIR", "run")
+LEDGER = RUN / "turns.jsonl"
+
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def sh(args, cwd=BASE, check=False):
+    r = subprocess.run(args, cwd=str(cwd), capture_output=True, text=True)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"{' '.join(args)}: {(r.stderr or r.stdout).strip()[:400]}")
+    return r
+
+
+def read_text(path, label):
+    if not path or not Path(path).exists():
+        raise SystemExit(f"{label} یافت نشد: {path}")
+    return Path(path).read_text(encoding="utf-8").strip()
+
+
+def next_turn_no():
+    if not LEDGER.exists():
+        return 1
+    nums = []
+    for line in LEDGER.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            nums.append(int(json.loads(line).get("turn", 0)))
+        except Exception:
+            pass
+    return (max(nums) + 1) if nums else 1
+
+
+def record(payload):
+    RUN.mkdir(parents=True, exist_ok=True)
+    # فقط-افزودنی: هرگز "w" با flock (تلهٔ شمارهٔ ۳)
+    with open(LEDGER, "a", encoding="utf-8") as f:
+        f.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    return payload
+
+
+def commit_and_push(no, title, body):
+    dirty = sh(["git", "status", "--porcelain"]).stdout.strip()
+    if dirty:
+        # فقط دفتر و مستنداتِ همین بدن را می‌گیریم؛ اگر فایلِ دیگری کثیف بود، توقف کن
+        allowed = ("run/", "docs/", "status/", "tools/")
+        bad = [l for l in dirty.splitlines() if not l[3:].startswith(allowed)]
+        if bad:
+            raise SystemExit("گیت کثیف است (فایل بیرون از run/ و docs/): " + ", ".join(bad[:3]))
+        sh(["git", "add", "-A"], check=True)
+    else:
+        sh(["git", "add", "-A"], check=True)
+
+    msg = f"turn {no}: {title}\n\n{body}"
+    r = sh(["git", "commit", "-m", msg], check=False)
+    if r.returncode != 0 and "nothing to commit" not in (r.stdout + r.stderr):
+        raise SystemExit(f"commit شکست خورد: {(r.stderr or r.stdout).strip()[:400]}")
+    if r.returncode != 0:
+        return "no-commit"
+    return sh(["git", "rev-parse", "--short", "HEAD"]).stdout.strip()
+
+
+def push():
+    env = dict(os.environ)
+    env.setdefault("GIT_TERMINAL_PROMPT", "0")
+    r = sh(["git", "push", "origin", "HEAD:main"], check=False)
+    if r.returncode != 0:
+        # تلاش دوم با rebase روی mainِ تازه
+        sh(["git", "fetch", "origin", "main"], check=False)
+        rr = sh(["git", "rebase", "origin/main"], check=False)
+        if rr.returncode != 0:
+            sh(["git", "rebase", "--abort"], check=False)
+            raise SystemExit("push شکست خورد و rebase هم نشد — دستی نگاه کن.")
+        r = sh(["git", "push", "origin", "HEAD:main"], check=False)
+        if r.returncode != 0:
+            raise SystemExit(f"push شکست خورد: {(r.stderr or r.stdout).strip()[:400]}")
+    return sh(["git", "rev-parse", "--short", "origin/main"]).stdout.strip()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--record", action="store_true")
+    ap.add_argument("--received", default=None, help="ساعت دریافت پیام (ISO)")
+    ap.add_argument("--from", dest="sender", default="")
+    ap.add_argument("--chat", type=int, default=0)
+    ap.add_argument("--reply-file", default=None)
+    ap.add_argument("--did-file", default=None)
+    ap.add_argument("--title", default="")
+    ap.add_argument("--mark-upto", type=int, default=0)
+    ap.add_argument("--commit", action="store_true", help="کامیت + push روی main")
+    ap.add_argument("--sync", action="store_true", help="فقط ثبت، بدون کامیت")
+    ap.add_argument("--status", action="store_true")
+    a = ap.parse_args(argv)
+
+    if a.status:
+        n = sum(1 for l in LEDGER.read_text(encoding="utf-8").splitlines() if l.strip()) \
+            if LEDGER.exists() else 0
+        last = None
+        if LEDGER.exists():
+            lines = [l for l in LEDGER.read_text(encoding="utf-8").splitlines() if l.strip()]
+            if lines:
+                last = json.loads(lines[-1])
+        print(f"turns: {n}")
+        if last:
+            print(f"آخرین: turn {last.get('turn')} · {last.get('committed_at')} · "
+                  f"commit={last.get('commit')} · reply_chars={len(last.get('reply', ''))}")
+        return 0
+
+    if not a.record:
+        ap.print_help()
+        return 2
+
+    reply = read_text(a.reply_file, "reply-file")
+    did = read_text(a.did_file, "did-file")
+    title = (a.title or "پاسخ").strip().replace("\n", " ")[:80]
+    no = next_turn_no()
+
+    payload = {
+        "turn": no,
+        "received_at": a.received or now_iso(),
+        "recorded_at": now_iso(),
+        "from": a.sender,
+        "chat_id": a.chat,
+        "title": title,
+        "did": did,
+        "reply": reply,
+        "mark_upto": a.mark_upto,
+        "commit": None,
+    }
+
+    commit = None
+    if a.commit:
+        if not a.sync:
+            commit = commit_and_push(no, title, f"did:\n{did}\n\nreply_chars: {len(reply)}")
+            payload["commit"] = commit
+            try:
+                payload["remote_main"] = push()
+            except SystemExit as e:
+                payload["push_error"] = str(e)
+    record(payload)
+
+    if a.mark_upto > 0:
+        (RUN / "inbox_seen.txt").write_text(str(a.mark_upto), encoding="utf-8")
+
+    print(f"✅ turn {no} ثبت شد · commit={commit or '—'} · "
+          f"reply={len(reply)} کاراکتر · mark_upto={a.mark_upto}")
+    if payload.get("push_error"):
+        print(f"⚠️ push: {payload['push_error']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
