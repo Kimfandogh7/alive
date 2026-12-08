@@ -173,6 +173,10 @@ def do_update(chat):
         else:
             ok, note = False, f" · {msg[:100]}"
     print(f"{'✅' if ok else '⚠️'} ویرایش · id={mid} · {now().strftime('%H:%M:%S')}{note}")
+    if ok:
+        st = load_state()
+        st["last_edit_utc"] = now().isoformat(timespec="seconds")
+        save_state(st)     # mtime تازه می‌شود؛ warden از همین می‌خواند
     return ok
 
 
