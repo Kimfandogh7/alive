@@ -61,12 +61,16 @@ def build():
         pass
     total = count("inbox.jsonl")
 
+    # بودجهٔ واقعی از elapsed+left — نه عدد ثابت «۲ ساعت» (باگ واقعی: جلسهٔ ۵ ساعته
+    # گزارش می‌شد «از بودجهٔ ۲ ساعت مانده ۱ ساعت و ۵۸ دقیقه»).
+    budget_total = elapsed + left
+
     lines = [
         f"🕒 تهران: {t:%H:%M:%S}  ({t:%Y-%m-%d})",
         f"🌍 UTC: {now:%H:%M:%S}   ·  ژوهانزبورگ: {j:%H:%M:%S}",
         "",
         f"⏱ زنده بوده‌ام: {hm(elapsed)}",
-        f"⏳ از بودجهٔ ۲ ساعت مانده: {hm(left)}",
+        f"⏳ از بودجهٔ {hm(budget_total)} مانده: {hm(left)}",
         "",
         f"🔌 پل تلگرام: {'زنده' if alive else 'خاموش'} (pid {pid or '—'})",
         f"📥 پیام‌ها: {total} دریافتی · {seen} پاسخ‌داده‌شده · {max(0, total - seen)} در صف",
@@ -76,7 +80,7 @@ def build():
         lines.append(f"⏸ فریزهای شناسایی‌شده: {clock['freezes_detected']} بار "
                      f"({clock.get('total_freeze_s', 0):.0f} ثانیه)")
     if clock.get("budget_done"):
-        lines.append("\n🏁 بودجهٔ ۲ ساعت تمام شد — این آخرین گزارش من است.")
+        lines.append(f"\n🏁 بودجهٔ {hm(budget_total)} تمام شد — این آخرین گزارش من است.")
     return "\n".join(lines)
 
 
