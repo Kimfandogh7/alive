@@ -67,6 +67,7 @@
 - [x] `Dockerfile` بدون وابستگی بیرونی
 - [x] `agent-loop.service` (systemd، restart=always)
 - [ ] انتشار روی هاست همیشه‌روشن + healthcheck
+- [x] تست بازیابی کامل (`docs/restore-test.md`) — ۰ داده‌های گم‌شده
 - [ ] بکاپ روزانهٔ `run/` (state، session، inbox)
 - [ ] مانیتورینگ: هشدار اگر heartbeat بیش از ۵ دقیقه قدیمی شد
 
