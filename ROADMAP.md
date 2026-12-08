@@ -34,6 +34,7 @@
 - [ ] داشبورد وضعیت: یک صفحهٔ HTML که clock + inbox + outbox را زنده نشان دهد
 
 **معیار عبور:** ۶ ساعت بدون پیام گم‌شده و بدون پاسخ آماده.
+روش انجامش: [`docs/staying-awake.md`](docs/staying-awake.md)
 
 ---
 
