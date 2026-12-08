@@ -45,7 +45,7 @@ def ensure_xvfb():
     if pgrep(r"Xvfb :99"):
         return
     log("Xvfb مرده — بالا می‌آورم")
-    subprocess.Popen("setsid nohup Xvfb :99 -screen 0 1280x900x24 > %s/xvfb.log 2>&1 &" % RUN,
+    subprocess.Popen("setsid nohup Xvfb :99 -screen 0 1152x720x24 > %s/xvfb.log 2>&1 &" % RUN,
                      shell=True)
     time.sleep(2)
 
@@ -56,9 +56,9 @@ def ensure_x11vnc():
     log("x11vnc مرده — بالا می‌آورم")
     subprocess.Popen(
         # سرعت: ‎-noxdamage حذف شد (کل صفحه را می‌فرستاد = کند). فقط گزینه‌هایی که
-        # این نسخهٔ x11vnc می‌پذیرد (-threads/-speeds در این نسخه unrecognized بودند).
+        # -threads/-speeds در این نسخهٔ x11vnc «unrecognized» بودند، پس استفاده نمی‌شوند.
         f"setsid nohup x11vnc -display :99 -forever -shared -rfbauth /home/user/.vnc/passwd "
-        f"-rfbport {VNC_PORT} -localhost -wait 15 -defer 5 "
+        f"-rfbport {VNC_PORT} -localhost -noxdamage "
         f"> {RUN}/x11vnc.log 2>&1 &", shell=True)
     time.sleep(3)
 
@@ -103,7 +103,7 @@ def ensure_chrome():
     subprocess.Popen(
         f"setsid nohup env DISPLAY=:99 {use} --no-sandbox --disable-gpu --disable-dev-shm-usage "
         f"--no-first-run --no-default-browser-check --disable-session-crashed-bubble "
-        f"--window-position=0,0 --window-size=1280,900 "
+        f"--window-position=0,0 --window-size=1150,690 --disable-features=CalculateNativeWinOcclusion --remote-debugging-port=9222 --remote-allow-origins=* "
         # پرچم‌های تست‌شدهٔ بیدار (Chromium 153): WebGL نرم‌افزاری + X11؛ WebRTC عمداً دست‌نخورده
         f"--ozone-platform=x11 --use-angle=swiftshader --enable-unsafe-swiftshader "
         f"--enable-features=WebRtcHideLocalIpsWithMdns "
