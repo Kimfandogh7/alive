@@ -98,3 +98,7 @@
 {"ts": "2026-12-08T23:38:52.929109+00:00", "agent": "Bidar", "path": "docs/prompts/onboarding-dynamic.md", "note": "release", "released": true}
 {"ts": "2026-12-08T23:38:52.988867+00:00", "agent": "Bidar", "path": "docs/prompts/resume.md", "note": "release", "released": true}
 {"ts": "2026-12-08T23:38:53.056778+00:00", "agent": "Bidar", "path": "docs/prompts/agent-3.md", "note": "release", "released": true}
+{"ts": "2026-12-08T23:41:29.991803+00:00", "agent": "Bidar", "path": "docs/group-protocol.md", "note": "", "released": false}
+{"ts": "2026-12-08T23:41:30.050213+00:00", "agent": "Bidar", "path": "docs/CONSTITUTION.md", "note": "", "released": false}
+{"ts": "2026-12-08T23:41:30.125481+00:00", "agent": "Bidar", "path": "docs/group-protocol.md", "note": "release", "released": true}
+{"ts": "2026-12-08T23:41:30.182214+00:00", "agent": "Bidar", "path": "docs/CONSTITUTION.md", "note": "release", "released": true}
