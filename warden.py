@@ -91,6 +91,76 @@ def notify(text, key, quiet=False):
     return True
 
 
+
+
+# ── تعمیر (دستور مالک: «ناظر باید تعمیرکننده و روشن‌نگه‌دارنده باشد») ──────────
+REPAIR_WINDOW = 600          # در هر ۱۰ دقیقه حداکثر ۲ تعمیر از هر نوع
+REPAIR_MAX = 2
+
+
+def _repair_allowed(kind):
+    st = load(STATE, {}) or {}
+    rep = st.get("repairs", {})
+    now_ts = time.time()
+    hist = [t for t in rep.get(kind, []) if now_ts - t < REPAIR_WINDOW]
+    if len(hist) >= REPAIR_MAX:
+        log(f"repair {kind}: سقف ۱۰ دقیقه پر است — دست نگه داشتم")
+        return False
+    hist.append(now_ts)
+    rep[kind] = hist
+    st["repairs"] = rep
+    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+    return True
+
+
+def repair(kind, why):
+    """تلاش برای تعمیر؛ خروجی: True اگر کاری کرد."""
+    if not _repair_allowed(kind):
+        return False
+    log(f"repair {kind}: {why}")
+    stamp = now().isoformat(timespec="seconds")
+    st = load(STATE, {}) or {}
+    st["last_error"] = f"{stamp} · {why}"
+    st["last_repair"] = stamp
+    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    if kind in ("clock.py", "bridge.py", "dashboard.py", "alerts.py"):
+        sup = BASE / "supervise_agent.sh"
+        if proc_alive("supervise_agent.sh"):
+            log("repair: نگهبان از قبل زنده است — دومی بالا نمی‌آورم")
+            return True
+        if sup.exists():
+            env = {**os.environ, "SOURCE": os.environ.get("SOURCE", "telegram")}
+            subprocess.Popen(["bash", str(sup)], start_new_session=True, env=env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+    if kind == "stuck-bridge":
+        hb = load(RUN / "bridge_heartbeat.json", {}) or {}
+        pid = hb.get("pid")
+        if pid:
+            try:
+                os.kill(int(pid), 15)          # SIGTERM؛ supervisor دوباره بالا می‌آورد
+                log(f"repair stuck-bridge: SIGTERM به pid {pid}")
+                time.sleep(3)
+            except Exception as e:
+                log(f"repair stuck-bridge: kill ناموفق {e}")
+        if not proc_alive("supervise_agent.sh"):
+            sup = BASE / "supervise_agent.sh"
+            if sup.exists():
+                env = {**os.environ, "SOURCE": os.environ.get("SOURCE", "telegram")}
+                subprocess.Popen(["bash", str(sup)], start_new_session=True, env=env,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    if kind == "presence":
+        pr = BASE / "presence.py"
+        if pr.exists():
+            env = {**os.environ, "ALIVE_RUN": str(RUN), "AGENT_NAME": AGENTNAME()}
+            subprocess.Popen(["python3", str(pr), "--resend"], start_new_session=True,
+                             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+    return False
+
+
 def check_budget(problems, heal):
     clock = load(RUN / "clock.json")
     if not clock:
@@ -120,6 +190,8 @@ def check_heartbeat(problems, heal):
         age = None
     if age is not None and age > 90:
         problems.append(("stale-heartbeat", f"🫀 heartbeat {age:.0f} ثانیه کهنه است (پل گیر کرده)"))
+        if heal and age > 120 and proc_alive("bridge.py"):
+            repair("stuck-bridge", f"heartbeat {age:.0f}s کهنه ولی پروسه زنده — ری‌استارت")
 
 
 def check_card(problems, heal):
@@ -132,6 +204,8 @@ def check_card(problems, heal):
         problems.append(("stale-card", f"🖼 کارت چنل {a/60:.0f} دقیقه تازه نشده"))
     if not any("presence.py" in _cmd(p) for p in os.listdir("/proc") if p.isdigit()):
         problems.append(("no-presence", "🖼 حلقهٔ presence.py اجرا نمی‌شود"))
+        if heal:
+            repair("presence", "حلقهٔ حضور خاموش بود — دوباره راه انداختم")
 
 
 def check_claims(problems, heal):
@@ -166,12 +240,19 @@ def check_processes(problems, heal):
         if not alive:
             problems.append((f"dead-{script}", f"💀 {script} مرده است"))
             if heal:
-                sup = BASE / "supervise_agent.sh"
-                if sup.exists():
-                    env = {**os.environ, "SOURCE": os.environ.get("SOURCE", "telegram")}
-                    subprocess.Popen(["bash", str(sup)], start_new_session=True, env=env,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    log(f"heal: supervise_agent.sh بالا آمد (برای {script})")
+                repair(script, f"{script} مرده بود — بالا آوردم")
+
+
+def AGENTNAME():
+    return os.environ.get("AGENT_NAME", "سروش")
+
+
+def proc_alive(script):
+    """آیا پروسه‌ای با این نام در حال اجراست؟"""
+    for d in os.listdir("/proc"):
+        if d.isdigit() and script in _cmd(d):
+            return True
+    return False
 
 
 def _cmd(pid):
