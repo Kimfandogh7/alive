@@ -5,3 +5,5 @@
 {"ts": "2026-12-08T16:27:08.634290+00:00", "agent": "Bidar", "path": "tgclient.py", "note": "release", "released": true}
 {"ts": "2026-12-08T16:27:08.688485+00:00", "agent": "Bidar", "path": "presence.py", "note": "release", "released": true}
 {"ts": "2026-12-08T16:27:08.745458+00:00", "agent": "Bidar", "path": "bridge.py", "note": "release", "released": true}
+{"ts": "2026-12-08T16:38:01.884338+00:00", "agent": "Bidar", "path": "thinker.py", "note": "", "released": false}
+{"ts": "2026-12-08T16:38:01.942076+00:00", "agent": "Bidar", "path": "brain.py", "note": "", "released": false}

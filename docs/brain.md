@@ -1,8 +1,8 @@
-# thinker.py — مغز بیرون از چت
+# brain.py — مغز بیرون از چت
 
 ## چه می‌کند
 پیام را از `run/inbox.jsonl` می‌خواند → به یک API مدل (سازگار با OpenAI) می‌دهد → جواب را
-در تلگرام با `tgclient` می‌فرستد → `inbox_seen` را جلو می‌برد → در `run/thinker.jsonl` ثبت می‌کند.
+در تلگرام با `tgclient` می‌فرستد → `inbox_seen` را جلو می‌برد → در `run/brain.jsonl` ثبت می‌کند.
 
 ## چرا مهم است
 «بدن» (پروسه‌ها) همیشه می‌تواند زنده باشد، ولی «فکر کردن» امروز به باز بودن turn چت وابسته است.
@@ -11,13 +11,13 @@
 ## اجرا
 ```bash
 # پیش‌نمایش بدون هیچ فراخوانی شبکه
-python3 thinker.py --dry-run
+python3 brain.py --dry-run
 
 # یک پیام
-python3 thinker.py --once
+python3 brain.py --once
 
 # دائمی
-nohup python3 thinker.py --loop 5 > run/thinker.log 2>&1 &
+nohup python3 brain.py --loop 5 > run/brain.log 2>&1 &
 ```
 
 ## پیش‌نیاز در `.env`
