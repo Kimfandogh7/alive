@@ -2,12 +2,12 @@
   "agent": "بیدار",
   "status": "online",
   "online_since": "2026-12-08T14:30",
-  "left_min": 57.2,
-  "heartbeat_utc": "2026-12-08T18:33:36+00:00",
+  "left_min": 56.1,
+  "heartbeat_utc": "2026-12-08T18:34:14+00:00",
   "last_error": "2026-12-08T16:26:14+00:00 · heartbeat 560s کهنه ولی پروسه زنده — ری‌استارت",
   "last_repair": "2026-12-08T17:23:25+00:00 · alerts.py کهن بود (کد 17:23) — ری‌استارت",
   "message_id": 9,
-  "offset": 236936767,
-  "turns": 37,
-  "updated_utc": "2026-12-08T18:33:43+00:00"
+  "offset": 236936768,
+  "turns": 38,
+  "updated_utc": "2026-12-08T18:34:51+00:00"
 }
