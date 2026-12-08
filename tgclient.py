@@ -182,6 +182,10 @@ class TelegramClient:
             payload["parse_mode"] = parse_mode
         return self._call("editMessageText", payload)
 
+    def delete_message(self, chat_id, message_id):
+        """حذف یک پیام (برای «پاک‌کردنِ کارت قبلی» طبق دستور مالک)."""
+        return self._call("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
+
     def typing(self, chat_id):
         """حس «زنده بودن» در سمت کاربر."""
         return self._call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
