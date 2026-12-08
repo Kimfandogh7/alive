@@ -15,7 +15,7 @@
    git remote set-url origin https://github.com/Kimfandogh7/alive.git
    git config user.name "<EnglishName>"
    git config user.email "<slug>@alive.local"
-   git config credential.helper '!f() { echo username=x-access-token; echo password=$(grep "^GH_TOKEN=" .env | cut -d= -f2- | tr -d "\""); }; f'
+   git config credential.helper '!f() { echo username=x-access-token; echo password=$(grep "^GH_TOKEN=" .env | cut -d= -f2- | tr -d "\"'\''"); }; f'
    ```
 
 ---

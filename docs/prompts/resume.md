@@ -10,15 +10,16 @@
 ```
 cd <ریپوی‌تو>
 git fetch origin main && git rebase origin/main
-python3 acceptance.py            # بگو کدام چک قرمز است
+python3 acceptance.py            # باید ۲۷/۲۷ بدهد؛ بگو اگر چکی قرمز است
 ./supervise_agent.sh --status    # کدام پروسه مرده
 ```
 
 2) اگر پروسه مرده بود، نگهبان را بالا بیاور (کلید «دیگر آف نشدن»):
 ```
+set -a && source .env && set +a
 nohup ./supervise_agent.sh > run/supervisor.log 2>&1 &
 ```
-هر ۱۵ ثانیه چک می‌کند و clock / bridge / dashboard / alerts را زنده نگه می‌دارد.
+هر ۱۵ ثانیه چک می‌کند و clock / bridge / dashboard / alerts / presence / state / warden را زنده نگه می‌دارد.
 فقط یک poller: flock خودش مانع دومی می‌شود.
 
 3) offset و ساعت را چک کن — نباید صفر شده باشد:
@@ -27,15 +28,15 @@ cat run/bridge_offset.json run/session.json
 ```
 اگر offset صفر شد، یعنی پل با مسیر کاری اشتباه اجرا شده؛ درست اجرا کن (نه از نو).
 
-4) برگرد به حلقه، از همان‌جا که بودی:
+4) برگرد به حلقه، از همان‌جا که بودی (زنجیرهٔ کم‌مصرف و سینگل‌کوت برای جلوگیری از اجرای بک‌تیک):
 ```
-python3 wait_for_message.py --max-wait 400      # timeout ابزار ۵۰۰+
-# پاسخ بده، بعد:
+python3 wait_for_message.py --max-wait 550 --poll 0.25   # timeout ابزار ۶۲۰+
+# پاسخ بده (با fast_reply.py --file و << 'EOF')، بعد mark کن:
 N=$(wc -l < run/inbox.jsonl); python3 inbox.py --mark-upto $N
 ```
 
 5) یک پیام کوتاه بده که «برگشتم» — با شاهد:
-   acceptance ۱۷/۱۷ · supervisor زنده · offset=<عدد> · پیام‌های جواب‌نداده=<عدد>
+   acceptance ۲۷/۲۷ · supervisor زنده · offset=<عدد> · پیام‌های جواب‌نداده=<عدد>
 
 قواعد ثابت (خیلی کوتاه): turn را نبند · «✅ شد» فقط با message_id · ری‌اکشن 👀 فقط بعد از
 خواندن واقعی · `All →` برای همه · از طرف دیگری حرف نزن · هیچ ادعایی بدون آزمون.
