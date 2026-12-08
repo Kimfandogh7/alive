@@ -160,6 +160,43 @@ def repair(kind, why):
             subprocess.Popen(["python3", str(pr), "--resend"], start_new_session=True,
                              env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return True
+    if kind.startswith("stale-"):
+        # پروسهٔ کهن: اول بکشش (SIGTERM)، بعد بگذار تازه بالا بیاید.
+        script = kind[len("stale-"):]
+        pid = _proc_pid(script)
+        if pid:
+            try:
+                os.kill(int(pid), 15)
+                log(f"repair {kind}: SIGTERM به pid {pid}")
+                time.sleep(2)
+            except Exception as e:
+                log(f"repair {kind}: kill ناموفق {e}")
+                return False
+        if script in SUPERVISED:
+            if not proc_alive("supervise_agent.sh"):
+                sup = BASE / "supervise_agent.sh"
+                if sup.exists():
+                    env = {**os.environ, "SOURCE": os.environ.get("SOURCE", "telegram")}
+                    subprocess.Popen(["bash", str(sup)], start_new_session=True, env=env,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+        if script == "presence.py":
+            pres = load(RUN / "presence.json", {}) or {}
+            chat = pres.get("chat")
+            if not chat:
+                log(f"repair {kind}: chat در presence.json نیست — دستی بالا بیاور")
+                return False
+            env = {**os.environ, "ALIVE_RUN": str(RUN)}
+            for k in ("AGENT_NAME", "AGENT_BIO", "AGENT_PROJECT"):
+                if os.environ.get(k):
+                    env[k] = os.environ[k]
+            subprocess.Popen(["python3", "-u", str(BASE / "presence.py"),
+                              "--chat", str(chat), "--loop", "120"],
+                             start_new_session=True, env=env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+        log(f"repair {kind}: {script} توسط نگهبان پوشش داده نمی‌شود — دستی ری‌استارت کن")
+        return False
     return False
 
 
@@ -236,6 +273,67 @@ def _ts(s):
         return 0
 
 
+# ── پروسهٔ کهن (درس واقعی جلسهٔ ۲: کد عوض شده ولی پروسه را ری‌استارت نکرده‌ایم) ──
+# supervise_agent.sh فقط پروسهٔ *مرده* را برمی‌گرداند. پروسهٔ *کهن* زنده به نظر می‌رسد
+# ولی کد قدیمی را اجرا می‌کند — بدتر از مردن، چون بی‌صدا کارِ اشتباه می‌کند.
+# شاهد: dashboard.py از ۱۴:۴۰ اجرا می‌شد و فقط یک ایجنت را نشان می‌داد (۱۶:۰۳ کدش عوض شده بود).
+STALE_SCRIPTS = ("presence.py", "dashboard.py", "bus_mirror.py",
+                "clock.py", "bridge.py", "alerts.py")
+SUPERVISED = ("clock.py", "bridge.py", "dashboard.py", "alerts.py")
+
+
+def _proc_pid(script):
+    """PID پروسه‌ای که این اسکریپت را اجرا می‌کند (اولین تطابق).
+
+    دقیق: باید یک آرگومانِ جدا با پایتون باشد، وگرنه bash که اسم اسکریپت را در
+    دستورش دارد (مثل خود اسکریپت نگهبان) اشتباهی انتخاب می‌شود.
+    """
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        parts = [p for p in _cmd(d).split("\x00") if p]
+        if not any("python" in p for p in parts):
+            continue
+        if any(p == script or p.endswith("/" + script) for p in parts):
+            return d
+    return None
+
+
+def _proc_start(pid):
+    """زمان شروع پروسه (epoch) از /proc/<pid>/stat — بدون وابستگی به ps."""
+    try:
+        raw = open(f"/proc/{pid}/stat", "rb").read().decode("utf-8", "ignore")
+        rest = raw.rsplit(")", 1)[1].split()      # بعد از comm که ممکن است فاصله دارد
+        start_ticks = int(rest[19])              # field 22 = starttime
+        hz = os.sysconf("SC_CLK_TCK")
+        with open("/proc/stat", encoding="utf-8") as f:
+            btime = next(int(l.split()[1]) for l in f if l.startswith("btime "))
+        return btime + start_ticks / hz
+    except Exception:
+        return None
+
+
+def check_stale(problems, heal):
+    for script in STALE_SCRIPTS:
+        f = BASE / script
+        if not f.exists():
+            continue
+        pid = _proc_pid(script)
+        if not pid:
+            continue
+        started = _proc_start(pid)
+        if started is None:
+            continue
+        code_mt = f.stat().st_mtime
+        if code_mt > started + 1:                # کد بعد از شروع پروسه عوض شده
+            hm = datetime.fromtimestamp(code_mt, timezone.utc).strftime("%H:%M")
+            problems.append((f"stale-{script}",
+                             f"♻️ {script} کهن است — کد ساعت {hm}، ولی پروسه از "
+                             f"{(time.time() - started) / 60:.0f} دقیقهٔ پیش"))
+            if heal:
+                repair(f"stale-{script}", f"{script} کهن بود (کد {hm}) — ری‌استارت")
+
+
 def check_processes(problems, heal):
     for script in ("clock.py", "bridge.py"):
         alive = any(script in _cmd(p) for p in os.listdir("/proc") if p.isdigit())
@@ -271,6 +369,7 @@ def run_once(quiet=False, heal=False):
     check_card(problems, heal)
     check_claims(problems, heal)
     check_processes(problems, heal)
+    check_stale(problems, heal)
 
     if not quiet:
         clock = load(RUN / "clock.json", {}) or {}
