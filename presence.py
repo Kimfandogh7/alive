@@ -103,6 +103,19 @@ def is_online():
     return proc_alive("bridge.py") and proc_alive("clock.py")
 
 
+def dynamic_line():
+    """خط متغیر تا کارت واقعاً «زنده» دیده شود."""
+    turns = 0
+    f = RUN / "turns.jsonl"
+    if f.exists():
+        turns = sum(1 for l in f.read_text(encoding="utf-8").splitlines() if l.strip())
+    seen = "—"
+    g = RUN / "inbox_seen.txt"
+    if g.exists():
+        seen = g.read_text(encoding="utf-8").strip()
+    return f"نوبت {turns} · خوانده‌شده {seen}"
+
+
 def render(offline=False):
     green = is_online() and not offline
     dot = "🟢" if green else "🔴"
@@ -116,6 +129,7 @@ def render(offline=False):
         f"  🕯 {status} از {when}",
         f"  {budget_line()}",
         f"  📎 {PROJECT}",
+        f"  🧩 {dynamic_line()}",
         f"  ✨ {now().strftime('%H:%M')} UTC",
         "╰─ ‧₊˚ ☁️ ˚₊‧ ─╯",
     ]

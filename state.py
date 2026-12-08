@@ -29,7 +29,21 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent
 RUN = Path(os.environ.get("ALIVE_RUN") or (BASE / "run"))
 STATE_DIR = Path(os.environ.get("ALIVE_STATE") or (BASE / "state"))
-AGENT = os.environ.get("AGENT_NAME", "سروش")
+def _agent_name():
+    """نام ایجنت: اول محیط، بعد .env، آخر پیش‌فرض (نکتهٔ پاسبان)."""
+    n = os.environ.get("AGENT_NAME")
+    if n:
+        return n
+    try:
+        for line in (BASE / ".env").read_text(encoding="utf-8").splitlines():
+            if line.startswith("AGENT_NAME="):
+                return line.split("=", 1)[1].strip().strip("\"' ")
+    except Exception:
+        pass
+    return "سروش"
+
+
+AGENT = _agent_name()
 
 
 def now():
