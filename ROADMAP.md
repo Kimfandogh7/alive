@@ -31,7 +31,7 @@
 - [x] هویت از فایل (`docs/identity.md`)
 - [ ] supervisor واقعی: ری‌استارت خودکار + گزارش مرگ به مالک
 - [ ] آپلود تکه‌ای برای فایل >۵۰MB
-- [ ] داشبورد وضعیت: یک صفحهٔ HTML که clock + inbox + outbox را زنده نشان دهد
+- [x] داشبورد وضعیت: `dashboard.py` روی پورت 8100 — clock + inbox + outbox زنده
 
 **معیار عبور:** ۶ ساعت بدون پیام گم‌شده و بدون پاسخ آماده.
 روش انجامش: [`docs/staying-awake.md`](docs/staying-awake.md)
