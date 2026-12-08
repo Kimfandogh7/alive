@@ -24,7 +24,7 @@ DEFAULT_URL = "https://arena.ai"
 def find_chrome():
     env_bin = os.environ.get("CHROME_BIN")
     cands = ([env_bin] if env_bin else []) + [
-        "/home/user/chrome/google-chrome", "/usr/bin/google-chrome",
+        "/home/user/chrome/opt/google/chrome/chrome", "/home/user/chrome/google-chrome", "/usr/bin/google-chrome",
         "/usr/bin/google-chrome-stable", "/usr/bin/chromium",
         "/usr/bin/chromium-browser",
     ]

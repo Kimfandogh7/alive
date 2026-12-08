@@ -37,7 +37,7 @@ def find_chrome():
     if env_bin:
         cands.append(env_bin)
     cands += [
-        "/home/user/chrome/google-chrome",
+        "/home/user/chrome/opt/google/chrome/chrome", "/home/user/chrome/google-chrome",
         "/usr/bin/google-chrome",
         "/usr/bin/google-chrome-stable",
         "/usr/bin/chromium",
