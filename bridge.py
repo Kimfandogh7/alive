@@ -18,11 +18,61 @@ import poller_lock
 from tgclient import TelegramClient, TelegramError
 
 STOP = {"now": False}
+BOT_USERNAME = ""
 
 
 def _stop(signum, frame):
     STOP["now"] = True
     print(f"\n[bridge] سیگنال {signum} — بستن نرم...", flush=True)
+
+
+def bot_mentioned(msg, username):
+    """آیا ربات در این پیام تگ/ریپلای/دستور شده است؟"""
+    text = msg.get("text") or msg.get("caption") or ""
+    low = text.lower()
+    tag = f"@{username}".lower()
+    if username and tag in low:
+        return True
+    for e in msg.get("entities") or []:
+        seg = low[e.get("offset", 0): e.get("offset", 0) + e.get("length", 0)]
+        if e.get("type") in ("mention", "text_mention") and tag in seg:
+            return True
+        if e.get("type") == "bot_command" and tag in seg:
+            return True
+    rt = msg.get("reply_to_message") or {}
+    if username and ((rt.get("from") or {}).get("username", "") or "").lower() == username.lower():
+        return True
+    return False
+
+
+BROADCAST_WORDS = ("all", "همه", "everyone")
+
+
+def addressed_to(msg, username):
+    """پروتکل گروه: All/همه → همه؛ @ربات → فقط او؛ بدون تگ → هیچ‌کس."""
+    text = (msg.get("text") or msg.get("caption") or "").strip()
+    low = text.lower()
+
+    # ۱) All / همه  (کلمهٔ مستقل یا ابتدای پیام، قبل از فلش)
+    head = low.split("→")[0].split("->")[0].strip() if ("→" in text or "->" in text) else low[:40]
+    for w in BROADCAST_WORDS:
+        if head == w or head.startswith(w + " ") or head.startswith(w + ":") or head.startswith(w + "،"):
+            return "all"
+    if low.startswith("@all"):
+        return "all"
+
+    # ۲) @ربات یا ریپلای به ربات
+    if username and f"@{username}".lower() in low:
+        return "solo"
+    for e in msg.get("entities") or []:
+        seg = low[e.get("offset", 0): e.get("offset", 0) + e.get("length", 0)]
+        if e.get("type") in ("mention", "text_mention", "bot_command") and username and f"@{username}" in seg:
+            return "solo"
+    rt = msg.get("reply_to_message") or {}
+    if username and ((rt.get("from") or {}).get("username", "") or "").lower() == username.lower():
+        return "solo"
+
+    return "none"
 
 
 def extract_media(msg):
@@ -83,6 +133,13 @@ def main(argv=None):
     except TelegramError as e:
         print(f"[bridge][warn] deleteWebhook: {e}", flush=True)
 
+    global BOT_USERNAME
+    try:
+        BOT_USERNAME = (client._call("getMe") or {}).get("username", "") or ""
+        print(f"[bridge] ربات: @{BOT_USERNAME}", flush=True)
+    except TelegramError as e:
+        print(f"[bridge][warn] getMe: {e}", flush=True)
+
     allowed = set(cfg.allow_chat_ids)
     started = time.time()
     count = 0
@@ -105,9 +162,19 @@ def main(argv=None):
             if not text and not file_id:
                 continue
 
+            chat_type = (msg.get("chat") or {}).get("type", "private")
+            is_group = chat_type in ("group", "supergroup")
+
             if allowed and chat_id not in allowed:
                 print(f"[bridge] چت غیرمجاز {chat_id} نادیده گرفته شد", flush=True)
                 continue
+
+            mentioned = bot_mentioned(msg, BOT_USERNAME)
+            addressed = addressed_to(msg, BOT_USERNAME) if is_group else "solo"
+            # قانون ۱۰: همهٔ پیام‌های گروه را *بخوان*، ولی فقط وقتی تگ شدی جواب بده
+            reply_expected = (not is_group) or addressed in ("all", "solo")
+            if is_group and not reply_expected:
+                print(f"[bridge] گروه {chat_id}: فقط‌خواندنی (بی‌تگ یا تگ دیگری)", flush=True)
 
             media_path = None
             if file_id:
@@ -126,9 +193,14 @@ def main(argv=None):
 
             rec = {
                 "ts": now_iso(),
+                "chat_type": chat_type,
+                "mentioned": mentioned,
+                "addressed": addressed,
+                "reply_expected": reply_expected,
                 "kind": kind or "text",
                 "media_path": media_path,
                 "update_id": u["update_id"],
+                "message_id": msg.get("message_id"),
                 "chat_id": chat_id,
                 "from": (msg.get("from") or {}).get("username") or "?",
                 "text": text,
@@ -136,7 +208,8 @@ def main(argv=None):
             with open(inbox_path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             count += 1
-            print(f"[bridge] ← {chat_id}: {text[:80]}", flush=True)
+            tag = "" if reply_expected else " [فقط‌خواندنی]"
+            print(f"[bridge] ← {chat_id}{tag}: {text[:80]}", flush=True)
 
         if updates:
             with open(off_path, "w", encoding="utf-8") as f:

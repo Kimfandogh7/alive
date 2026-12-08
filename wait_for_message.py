@@ -19,6 +19,11 @@ def count_lines(path):
         return sum(1 for line in f if line.strip())
 
 
+def mark_seen(workdir, n):
+    with open(os.path.join(workdir, "inbox_seen.txt"), "w") as f:
+        f.write(str(n))
+
+
 def seen(workdir):
     p = os.path.join(workdir, "inbox_seen.txt")
     if not os.path.exists(p):
@@ -45,10 +50,19 @@ def main():
         if n > seen(workdir):
             rows = [json.loads(l) for l in open(inbox, encoding="utf-8") if l.strip()]
             new = rows[seen(workdir):]
-            print(f"[WAKE] {len(new)} پیام تازه پس از {time.time() - start:.0f}s انتظار")
+            mark_seen(workdir, n)
+            # قانون ۱۰: همه را بخوان، ولی فقط برای تگ‌شده‌ها بیدار شو
+            actionable = [r for r in new if r.get("reply_expected", True)]
             for r in new:
-                print(f"  · chat={r['chat_id']}  {r['text']}")
-            return 0
+                if r.get("reply_expected", True):
+                    continue
+                print(f"  [خواندم] {r.get('from','?')}: {r['text'][:300]}")
+            if actionable:
+                print(f"[WAKE] {len(actionable)} پیام خطاب به من پس از {time.time() - start:.0f}s انتظار")
+                for r in actionable:
+                    print(f"  · chat={r['chat_id']}  {r['text']}")
+                return 0
+            print(f"[WAKE] فقط پیام‌های دیگران بود ({len(new)}) — خواندم، جواب نمی‌دهم")
         time.sleep(a.poll)
 
     print(f"[IDLE] {a.max_wait:.0f}s انتظار، پیام تازه‌ای نرسید — حلقه ادامه دارد")
