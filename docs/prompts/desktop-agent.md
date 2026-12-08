@@ -60,8 +60,10 @@
   User=desk
   WorkingDirectory=/home/desk
   Type=forking
-  PIDFile=/home/desk/.vnc/hostname:1.pid
-  ExecStart=/usr/bin/tigervncserver :1 -geometry 1440x900 -depth 24 -localhost yes -fg -rfbauth /home/desk/.vnc/passwd
+  PIDFile=/home/desk/.vnc/%H:1.pid
+  # نکتهٔ مهم: -fg و Type=forking با هم غلط‌اند (یکی می‌گوید پس‌زمینه، یکی می‌گوید جلو).
+  # انتخاب درست: Type=forking بدون -fg. اگر خواستی -fg بگذاری، Type=simple و PIDFile را حذف کن.
+  ExecStart=/usr/bin/tigervncserver :1 -geometry 1440x900 -depth 24 -localhost yes -rfbauth /home/desk/.vnc/passwd
   ExecStop=/usr/bin/tigervncserver -kill :1
   Restart=always
   RestartSec=5
