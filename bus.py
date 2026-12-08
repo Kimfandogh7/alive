@@ -121,7 +121,7 @@ def count():
     return len(rows())
 
 
-def post(sender, text, ref="", hop=0):
+def post(sender, text, ref="", hop=0, mirror=False):
     if hop > MAX_HOP:
         raise SystemExit(f"⛔ hop={hop} از سقف {MAX_HOP} گذشت — حلقهٔ بی‌پایان، متوقف شد.")
     rec = {
@@ -130,6 +130,7 @@ def post(sender, text, ref="", hop=0):
         "text": text,
         "ref": ref,
         "hop": hop,
+        "mirror": mirror,
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     for attempt in range(4):
@@ -175,7 +176,7 @@ def main():
         return 0
 
     if a.cmd == "post":
-        rec = post(a.sender, a.text, a.ref, a.hop)
+        rec = post(a.sender, a.text, a.ref, a.hop, a.mirror)
         print(f"✅ در اتوبوس ثبت شد ({rec['id']}) · {count()} پیام")
         return 0
 
