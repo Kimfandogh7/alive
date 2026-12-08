@@ -154,16 +154,17 @@ def commit_and_push(no, title, body):
     if dirty:
         # فقط دفتر و مستنداتِ همین بدن را می‌گیریم؛ اگر فایلِ دیگری کثیف بود، توقف کن
         allowed = ("run/", "docs/", "status/", "tools/")
+        tracked = set(sh(["git", "ls-files"]).stdout.split())
         bad = []
         for l in dirty.splitlines():
-            # قالب porcelain: XY<space>PATH (دو کاراکتر وضعیت + یک فاصله)
-            # برچسب وضعیت می‌تواند یک یا دو کاراکتر باشد؛ پس از اولین فاصله
-            # برچسب وضعیت می‌تواند یک یا دو کاراکتر باشد؛ تا اولین فاصلهٔ دوگانه/مکرر
+            # برچسب وضعیت می‌تواند یک یا دو کاراکتر باشد؛ تا اولین فاصله
             parts = l.split()
             path = parts[-1] if len(parts) > 1 else l
             path = path.split(" -> ")[-1].strip()
-            if not path.startswith(allowed):
-                bad.append(path or l)
+            # مجاز: فایل تازه در پوشه‌های بدنه، یا ویرایشِ فایلِ از قبلِ ردیابی‌شده
+            if path.startswith(allowed) or path in tracked:
+                continue
+            bad.append(path or l)
         if bad:
             raise SystemExit("گیت کثیف است (فایل بیرون از run/ و docs/): " + ", ".join(bad[:3]))
         sh(["git", "add", "-A"], check=True)

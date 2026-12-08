@@ -175,6 +175,13 @@ class TelegramClient:
             "is_big": "true" if big else "false",
         })
 
+    def edit_message(self, chat_id, message_id, text, parse_mode=None):
+        """ویرایش همان پیام — قانون چنل: یک پیام، همیشه تازه."""
+        payload = {"chat_id": chat_id, "message_id": message_id, "text": (text or "")[:4000]}
+        if parse_mode:
+            payload["parse_mode"] = parse_mode
+        return self._call("editMessageText", payload)
+
     def typing(self, chat_id):
         """حس «زنده بودن» در سمت کاربر."""
         return self._call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
