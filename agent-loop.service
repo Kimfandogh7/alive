@@ -1,0 +1,20 @@
+[Unit]
+Description=Agent loop (stage 5) — Telegram relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/agent_loop
+ExecStart=/usr/bin/bash /opt/agent_loop/supervise.sh
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+# توکن را اینجا ننویس؛ در /opt/agent_loop/.env بگذار با دسترسی 600
+# و در بخش Service اضافه کن:
+# EnvironmentFile=/opt/agent_loop/.env
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

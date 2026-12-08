@@ -1,0 +1,21 @@
+# وضعیت اجرا و رسانه‌ها — هرگز کامیت نشود
+run/
+run_*/
+*.log
+
+# رازها
+.env
+.env.*
+!.env.example
+
+# پایتون
+__pycache__/
+*.pyc
+
+# رسانه‌های سنگین تولیدشده
+*.mp3
+*.mp4
+*.ogg
+*.wav
+fonts/*.ttf
+filmcraft-web*/
