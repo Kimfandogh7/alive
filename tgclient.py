@@ -150,6 +150,15 @@ class TelegramClient:
             shutil.copyfileobj(r, f)
         return os.path.getsize(dest)
 
+    def set_message_reaction(self, chat_id, message_id, emoji="👀", big=False):
+        """ریاکشن روی پیام — نشانهٔ «خواندم»."""
+        return self._call("setMessageReaction", {
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "reaction": json.dumps([{"type": "emoji", "emoji": emoji}], ensure_ascii=False),
+            "is_big": "true" if big else "false",
+        })
+
     def typing(self, chat_id):
         """حس «زنده بودن» در سمت کاربر."""
         return self._call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
