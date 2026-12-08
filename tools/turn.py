@@ -103,7 +103,9 @@ def commit_and_push(no, title, body):
         for l in dirty.splitlines():
             # قالب porcelain: XY<space>PATH (دو کاراکتر وضعیت + یک فاصله)
             # برچسب وضعیت می‌تواند یک یا دو کاراکتر باشد؛ پس از اولین فاصله
-            path = l.split(" ", 1)[1] if " " in l else l
+            # برچسب وضعیت می‌تواند یک یا دو کاراکتر باشد؛ تا اولین فاصلهٔ دوگانه/مکرر
+            parts = l.split()
+            path = parts[-1] if len(parts) > 1 else l
             path = path.split(" -> ")[-1].strip()
             if not path.startswith(allowed):
                 bad.append(path or l)
