@@ -44,3 +44,10 @@
 ## ۷) سقف واقعی تلگرام در عمل (`core.telegram.org/bots/faq`)
 - تلگرام برای ربات‌ها کپچا ندارد؛ فقط محدودیت نرخ دارد: ~۱ پیام/ثانیه در چت تکی، ۲۰ پیام/دقیقه در گروه، و ۳۰ پیام/ثانیه کلی (در صورت عبور `HTTP 429` با `retry_after`).
 - ویرایش کارت چنل هر ۱۲۰ ثانیه (`۰٫۵` درخواست/دقیقه) کمتر از ۱٪ سقف است و در طول این جلسه **۰ خطای `429`** داشته‌ایم.
+
+## ۸) جمع‌بندی دیپ‌سرچ (تونل، `systemd`، هماهنگی و WebGL)
+- **Quick Tunnel کلادفلر در مقابل Named Tunnel (`developers.cloudflare.com/tunnel/` سپتامبر ۲۰۲۶):** Quick Tunnel (`trycloudflare.com`) تک‌اتصاله، بدون SLA، بدون پشتیبانی از SSE و محدود به **۲۰۰ درخواست هم‌زمان (in-flight)** است و فراتر از آن `HTTP 429` می‌دهد و هر بار آدرسش عوض می‌شود. برای دامنهٔ ثابت باید از **Named Cloudflare Tunnel** (با Cloudflare Access) استفاده کرد؛ در تست موقت، backoff نمایی روی `429` (یا `localhost.run`) لازم است.
+- **`systemd` و تشخیص هنگ (`WatchdogSec` در `sd_notify`):** `Restart=always` فقط مرگ پروسه را می‌گیرد نه قفل‌شدن (deadlock) را. برای سرویس‌های حساس VPS الگوی استاندارد `Type=notify` + `WatchdogSec=30s` + `Restart=on-watchdog` است، همراه با `StartLimitBurst` و `OnFailure=` تا تلگرام فقط در شکست واقعی خبر بگیرد (`monsys.ai` سپتامبر ۲۰۲۶).
+- **هماهنگی بدون تعارض (`grite` arXiv:2606.19616، `claude-code-swarm` نوامبر ۲۰۲۶):** جداکردن لاگ‌های append-only (`state`, `claims`, `turns`) از شاخهٔ کد (`main`) و بازسازی خط‌به‌خط وضعیت از `turns.jsonl` پس از کرش ناگهانی (`kill -9`/سقف ابزار)، تعارض `push` و گم‌شدن حالت را از بین می‌برد.
+- **مرورگر و WebGL در سندباکس (تست واقعی در برابر گزارش بیرونی):** در سیستم‌های دسکتاپ/Wayland (`hermes-agent #163711`) گزارش شده `--disable-gpu` WebGL را می‌بندد؛ **اما** تست واقعی بیدار روی همین سندباکس (Chromium `153.0.8010.12` زیر Xvfb بدون GPU، پیام `400`) ثابت کرد هم `--disable-gpu` و هم `--ozone-platform=x11 --use-angle=swiftshader --enable-unsafe-swiftshader` هر دو `webgl2=True` با همان رندر `SwiftShader` می‌دهند — پس در `start_desktop.sh` سندباکس نیازی به تغییر بی‌دلیل نبود. همچنین دستکاری WebRTC با افزونه‌ها توصیه نمی‌شود.
+
