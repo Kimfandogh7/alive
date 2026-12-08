@@ -11,7 +11,12 @@ import urllib.request
 
 import tools as tools_mod
 
-PERSONA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "persona.md")
+_HERE = os.path.dirname(os.path.abspath(__file__))
+PERSONA_CANDIDATES = [
+    os.path.join(_HERE, "persona.md"),
+    os.path.join(_HERE, "docs", "identity.md"),
+]
+PERSONA_PATH = next((p for p in PERSONA_CANDIDATES if os.path.exists(p)), PERSONA_CANDIDATES[0])
 
 
 def persona():
