@@ -5,6 +5,7 @@
 """
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -19,6 +20,7 @@ from tgclient import TelegramClient, TelegramError
 
 STOP = {"now": False}
 BOT_USERNAME = ""
+MY_NAME = os.environ.get("AGENT_NAME", "سروش")   # نام هویتی من برای پروتکل «نام → نام»
 
 
 def _stop(signum, frame):
@@ -48,26 +50,85 @@ def bot_mentioned(msg, username):
 BROADCAST_WORDS = ("all", "همه", "everyone")
 
 
-def addressed_to(msg, username):
-    """پروتکل گروه: All/همه → همه؛ @ربات → فقط او؛ بدون تگ → هیچ‌کس."""
+def _agents():
+    """نگاشت نام فارسی ایجنت‌ها به یوزرنیم ربات — از run/agents.json (اختیاری)."""
+    try:
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run", "agents.json")
+        if os.path.exists(p):
+            return json.load(open(p, encoding="utf-8"))
+    except Exception:
+        pass
+    return {}
+
+
+def addressed_to(msg, username, my_name=None):
+    """پروتکل گروه، هر دو سبک:
+
+        All → …            /  همه → …            → برای همه
+        @SomeBot → …       /  سروش → …           → فقط همان (solo اگر خودم باشم)
+        بدون پیشوند                              → none
+
+    باگ واقعی که این را بازنویسی کرد: نسخهٔ قبلی فقط «قبل از فلش» را می‌دید،
+    پس «آوا → پاسبان: …» و «پاسبان → All: …» را none حساب می‌کرد.
+    """
     text = (msg.get("text") or msg.get("caption") or "").strip()
     low = text.lower()
+    agents = {k.lower(): v.lower() for k, v in _agents().items()}
+    me_names = {n for n in ((username or "").lower(), (my_name or "").lower()) if n}
 
-    # ۱) All / همه  (کلمهٔ مستقل یا ابتدای پیام، قبل از فلش)
-    head = low.split("→")[0].split("->")[0].strip() if ("→" in text or "->" in text) else low[:40]
-    for w in BROADCAST_WORDS:
-        if head == w or head.startswith(w + " ") or head.startswith(w + ":") or head.startswith(w + "،"):
-            return "all"
-    if low.startswith("@all"):
+    # جداسازی دو طرف فلش
+    head = tail = None
+    for arrow in ("→", "->"):
+        if arrow in text:
+            h, _, t = text.partition(arrow)
+            head, tail = h.strip().lower(), t.strip().lower()
+            break
+    if head is None:
+        head, tail = "", low
+
+    def is_broadcast(x):
+        for w in BROADCAST_WORDS:
+            if x == w or x.startswith(w + " ") or x.startswith(w + ":") \
+                    or x.startswith(w + "،") or x.startswith(w + ","):
+                return True
+        return x.startswith("@all")
+
+    def is_me(x):
+        for name in me_names:
+            if x.startswith(name) or x.startswith("@" + name):
+                return True
+        return False
+
+    def is_other_agent(x):
+        for name in agents:
+            if name in me_names:
+                continue
+            if x.startswith(name) or x.startswith("@" + name):
+                return True
+        return False
+
+    # ۱) پخش همگانی — چه در ابتدا («All → …») چه بعد از فلش («سروش → All: …»)
+    if is_broadcast(head) or is_broadcast(tail):
         return "all"
 
-    # ۲) @ربات یا ریپلای به ربات
+    # ۲) خطاب به من — «@Pinterest_dlBot → …» یا «آوا → سروش: …»
+    if is_me(head) or is_me(tail):
+        return "solo"
+
+    # ۳) خطاب به ایجنت دیگر
+    if is_other_agent(tail) or is_other_agent(head):
+        return "none"
+
+    # ۴) فرم قدیمی @username در متن
     if username and f"@{username}".lower() in low:
         return "solo"
-    for e in msg.get("entities") or []:
-        seg = low[e.get("offset", 0): e.get("offset", 0) + e.get("length", 0)]
-        if e.get("type") in ("mention", "text_mention", "bot_command") and username and f"@{username}" in seg:
-            return "solo"
+    m = re.search(r"@([A-Za-z0-9_]{3,})", text)
+    if m and username and m.group(1).lower() != username.lower():
+        return "none"
+    if m and not username:
+        return "none"
+
+    # ۵) ریپلای روی پیام من
     rt = msg.get("reply_to_message") or {}
     if username and ((rt.get("from") or {}).get("username", "") or "").lower() == username.lower():
         return "solo"
@@ -140,8 +201,13 @@ def main(argv=None):
     except TelegramError as e:
         print(f"[bridge][warn] getMe: {e}", flush=True)
 
-    def write_heartbeat(phase):
-        """نوشتن heartbeat — باید هم قبل از fetch و هم بعد از پردازش صدا زده شود."""
+    allowed = set(cfg.allow_chat_ids)
+    started = time.time()
+    count = 0
+    print(f"[bridge] شروع — offset={offset} · allowed={sorted(allowed)}", flush=True)
+
+    def write_hb(phase="polling"):
+        """heartbeat را *قبل* از هر fetch بنویس (درس حادثهٔ ۸/۹)."""
         from datetime import datetime
         sess_elapsed = (datetime.now(timezone.utc)
                         - datetime.fromisoformat(session["started_at"])).total_seconds()
@@ -154,20 +220,17 @@ def main(argv=None):
             "budget_left_s": round(session["budget_min"] * 60 - sess_elapsed, 1),
             "offset": offset,
             "collected": count,
-            "phase": phase,
+            "phase": "stopped" if STOP["now"] else phase,
         }
         tmp = hb_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(hb, f, ensure_ascii=False)
         os.replace(tmp, hb_path)
 
-    allowed = set(cfg.allow_chat_ids)
-    started = time.time()
-    count = 0
-    print(f"[bridge] شروع — offset={offset} · allowed={sorted(allowed)}", flush=True)
+    write_hb("starting")
 
     while not STOP["now"]:
-        write_heartbeat("polling")  # «زنده‌ام» را قبل از fetch بنویس (درس حادثهٔ ۸)
+        write_hb("polling")          # قبل از بلوکه‌شدن، زنده بودن را اعلام کن
         try:
             updates = client.get_updates(offset=offset) or []
         except TelegramError as e:
@@ -192,7 +255,7 @@ def main(argv=None):
                 continue
 
             mentioned = bot_mentioned(msg, BOT_USERNAME)
-            addressed = addressed_to(msg, BOT_USERNAME) if is_group else "solo"
+            addressed = (addressed_to(msg, BOT_USERNAME, MY_NAME) if is_group else "solo")
             # قانون ۱۰: همهٔ پیام‌های گروه را *بخوان*، ولی فقط وقتی تگ شدی جواب بده
             reply_expected = (not is_group) or addressed in ("all", "solo")
             if is_group and not reply_expected:
@@ -247,7 +310,7 @@ def main(argv=None):
             with open(off_path, "w", encoding="utf-8") as f:
                 json.dump({"offset": offset}, f)
 
-        write_heartbeat("stopped" if STOP["now"] else "polling")
+        write_hb("polling")          # بعد از پردازش هم تازه بماند
 
     with open(off_path, "w", encoding="utf-8") as f:
         json.dump({"offset": offset}, f)
