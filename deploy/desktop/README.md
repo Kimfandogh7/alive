@@ -25,6 +25,20 @@ docker run -d --name desktop -p 6080:6080 agent-desktop
 بدون رمز VNC بالا می‌آید (برای شبکهٔ محلی). اگر روی اینترنت می‌بری، حتماً
 `x11vnc -rfbauth` بگذار یا پشت تونل SSH/VPN برو.
 
+## ✅ نسخهٔ تست‌شدهٔ داخل سندباکس (بدون root و بدون VPS)
+`deploy/desktop/start_desktop.sh` این را واقعاً بالا می‌آورد و **تست شد**:
+* Xvfb روی `:99` (۱۲۸۰×۸۶۰) ✅
+* x11vnc با رمز، فقط روی `127.0.0.1:5900` ✅
+* noVNC (websockify) روی `0.0.0.0:6080` → پیش‌نمایش برای مالک ✅
+* Chromium گرافیکی از playwright داخل همان صفحه ✅ (اسکرین‌شات واقعی گرفته شد: پنجرهٔ «about:blank - Google Chrome for Testing» با نوار آدرس)
+
+اجرا:
+```bash
+pip install playwright && python3 -m playwright install chromium   # اگر Chromium نبود
+bash deploy/desktop/start_desktop.sh 6080 'رمزVNC'
+```
+نکته: `~/.cache/ms-playwright` در snapshot ذخیره نمی‌شود؛ بعد از هر ری‌استارت سندباکس، `playwright install` دوباره لازم است.
+
 ## وضعیت این پوشه
 recipe است و در سندباکس فعلی **اجرا نشده** — نصب مرورگر و X در این محیط سنگین است.
 اگر بگویی، روی سرور/محیط مناسب می‌سازم و تست می‌کنم.
