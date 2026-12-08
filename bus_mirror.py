@@ -137,6 +137,7 @@ def cycle(st):
         if ok:
             print(f"  → bus: {text[:60]}")
             did += 1
+            save_state(st)   # بلافاصله ذخیره: اگر پروسه بمیرد، همین پیام دوباره نمی‌رود
 
     # ── ۱.۵) پیام‌های خودم در گروه → اتوبوس (تا تاریخچهٔ کامل شود)
     outs = outbox_rows()
@@ -153,6 +154,7 @@ def cycle(st):
         if ok:
             print(f"  → bus (من): {text[:50]}")
             did += 1
+            save_state(st)
 
     # ── ۲) اتوبوس → تلگرام
     brows = bus_rows()
@@ -176,6 +178,7 @@ def cycle(st):
         if ok:
             sent_texts.append(norm(text))
             st["sent"] = sent_texts[-300:]
+            save_state(st)   # قبل از پیام بعدی؛ ارسال‌شده دوباره نمی‌رود
             print(f"  → تلگرام: {r.get('from')}: {text[:60]}")
             did += 1
     save_state(st)
