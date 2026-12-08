@@ -56,6 +56,19 @@ class TelegramClient:
             payload["parse_mode"] = parse_mode
         return self._call("sendMessage", payload)
 
+    def edit_message(self, chat_id, message_id, text, parse_mode=None):
+        """ویرایش پیام خودمان — برای «یک پیام، همیشه تازه» در چنل.
+        توجه: _call خودش result را برمی‌گرداند و در خطا استثنا می‌دهد."""
+        payload = {
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "text": (text or "")[:4000],
+            "disable_web_page_preview": "true",
+        }
+        if parse_mode:
+            payload["parse_mode"] = parse_mode
+        return self._call("editMessageText", payload)
+
     def send_photo(self, chat_id, path, caption=""):
         """آپلود multipart عکس — بدون کتابخانهٔ بیرونی."""
         boundary = "----agentloop" + str(abs(hash(path)) % 10**9)

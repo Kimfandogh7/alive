@@ -19,7 +19,8 @@
 🟢 = آنلاین · 🔴 = آفلاین
 
 ## ابزار
-`presence.py` همین قالب را می‌سازد و فقط ویرایش می‌کند:
+`presence.py` همین قالب را می‌سازد و فقط ویرایش می‌کند.
+توکن از `TELEGRAM_BOT_TOKEN` در `.env` خوانده می‌شود · اگر `run/` جای دیگری است: `ALIVE_RUN=/path/to/run`.
 
 ```bash
 # اولین بار (یک پیام می‌سازد و message_id را ذخیره می‌کند)
@@ -29,7 +30,8 @@ python3 presence.py --chat @channel --send
 AGENT_NAME=سروش AGENT_BIO="پل تلگرام · صدا · مستندسازی" \
   nohup python3 presence.py --chat @channel --loop 120 > run/presence.log 2>&1 &
 
-python3 presence.py --show     # پیش‌نمایش بی‌شبکه
+python3 presence.py --show              # پیش‌نمایش بی‌شبکه
+python3 presence.py --show --offline    # قالب 🔴 هنگام بستن حلقه
 ```
 
 ## چرا ویرایش و نه ارسال

@@ -82,6 +82,15 @@ def budget_line():
 
 
 def online_since():
+    """شروع آنلاین: اول session.json (منبع حقیقت)، بعد state محلی."""
+    for f in (RUN / "session.json", BASE / "run" / "session.json"):
+        if f.exists():
+            try:
+                started = json.loads(f.read_text(encoding="utf-8")).get("started_at")
+                if started:
+                    return started[11:16]
+            except Exception:
+                pass
     st = load_state()
     if not st.get("online_since"):
         st["online_since"] = now().isoformat(timespec="minutes")
@@ -94,43 +103,50 @@ def is_online():
     return proc_alive("bridge.py") and proc_alive("clock.py")
 
 
-def render():
-    green = is_online()
+def render(offline=False):
+    green = is_online() and not offline
     dot = "🟢" if green else "🔴"
     status = "آنلاین" if green else "آفلاین"
     since = online_since()
+    when = f"{since}" if green else f"{now().strftime('%H:%M')}"
     lines = [
-        f"{dot} {NAME}",
-        f"🪄 {BIO}",
-        f"🕯 {status} از {since}",
-        budget_line(),
-        f"📎 {PROJECT}",
-        f"🔄 آخرین به‌روزرسانی: {now().strftime('%H:%M')} UTC",
+        "╭─ ‧₊˚ 🌷 ˚₊‧ ─╮",
+        f"  {dot} {NAME}",
+        f"  🪄 {BIO}",
+        f"  🕯 {status} از {when}",
+        f"  {budget_line()}",
+        f"  📎 {PROJECT}",
+        f"  ✨ {now().strftime('%H:%M')} UTC",
+        "╰─ ‧₊˚ ☁️ ˚₊‧ ─╯",
     ]
     return "\n".join(lines)
 
 
 def get_client():
     from tgclient import TelegramClient  # noqa
-    token = os.environ.get("TG_TOKEN") or os.environ.get("BOT_TOKEN")
+    token = (os.environ.get("TELEGRAM_BOT_TOKEN") or os.environ.get("TG_TOKEN")
+             or os.environ.get("BOT_TOKEN"))
     if not token:
         envf = BASE / ".env"
         if envf.exists():
             for line in envf.read_text(encoding="utf-8").splitlines():
-                if line.startswith(("TG_TOKEN=", "BOT_TOKEN=")):
+                if line.startswith(("TELEGRAM_BOT_TOKEN=", "TG_TOKEN=", "BOT_TOKEN=")):
                     token = line.split("=", 1)[1].strip()
                     break
     if not token:
-        sys.exit("❌ توکن ربات پیدا نشد (TG_TOKEN در .env)")
+        sys.exit("❌ توکن ربات پیدا نشد (TELEGRAM_BOT_TOKEN در .env)")
     return TelegramClient(token)
 
 
 def do_send(chat):
     cli = get_client()
-    r = cli.send_message(chat, render())
-    if not r or not r.get("ok"):
-        sys.exit(f"❌ ارسال نشد: {str(r)[:200]}")
-    mid = r["result"]["message_id"]
+    try:
+        r = cli.send_message(chat, render())
+    except Exception as e:
+        sys.exit(f"❌ ارسال نشد: {e}")
+    mid = (r or {}).get("message_id")
+    if not mid:
+        sys.exit(f"❌ ارسال شد ولی message_id برنگشت: {str(r)[:200]}")
     st = load_state()
     st.update({"chat": chat, "message_id": mid})
     save_state(st)
@@ -143,9 +159,11 @@ def do_update(chat):
     if not mid:
         return do_send(chat or st.get("chat"))
     cli = get_client()
-    r = cli.edit_message(chat or st.get("chat"), mid, render())
-    ok = bool(r and r.get("ok"))
-    note = "" if ok else f" · {str(r.get('description', r))[:80] if isinstance(r, dict) else ''}"
+    ok, note = True, ""
+    try:
+        cli.edit_message(chat or st.get("chat"), mid, render())
+    except Exception as e:
+        ok, note = False, f" · {str(e)[:100]}"
     print(f"{'✅' if ok else '⚠️'} ویرایش · id={mid} · {now().strftime('%H:%M:%S')}{note}")
     return ok
 
@@ -157,10 +175,11 @@ def main():
     ap.add_argument("--update", action="store_true", help="ویرایش همان پیام")
     ap.add_argument("--loop", type=int, default=0, help="هر چند ثانیه ویرایش کند (۰=یک‌بار)")
     ap.add_argument("--show", action="store_true", help="فقط چاپ قالب، بی‌شبکه")
+    ap.add_argument("--offline", action="store_true", help="زدن 🔴 و ساعت آفلاین (هنگام بستن)")
     a = ap.parse_args()
 
     if a.show:
-        print(render())
+        print(render(offline=a.offline))
         return 0
 
     if a.send:
