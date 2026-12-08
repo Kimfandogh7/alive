@@ -209,8 +209,9 @@ def main(argv=None):
             with open(inbox_path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
-            # بی‌درنگ «دیدم» را نشان بده: تأخیر مغز را از چشم کاربر پنهان می‌کند
-            if reply_expected and msg.get("message_id"):
+            # ری‌اکشن فقط از مغز و بعد از خواندن واقعی (قانون ۶).
+            # INSTANT_REACTION=1 آن را خودکار می‌کند — پیش‌فرض خاموش است.
+            if os.environ.get("INSTANT_REACTION") == "1" and reply_expected and msg.get("message_id"):
                 try:
                     client.set_message_reaction(chat_id, msg["message_id"], "👀")
                     print(f"[bridge] 👀 فوری روی {msg['message_id']}", flush=True)
