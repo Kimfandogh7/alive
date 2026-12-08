@@ -16,6 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # تاریخچهٔ کامل لازم است تا watch_check بتواند بین نسخهٔ بدن (git_head در state)
+          # و HEAD مقایسه کند؛ با fetch-depth پیش‌فرض (۱) شیءِ نسخهٔ قدیمی نیست.
+          fetch-depth: 0
       - name: بررسی تازگی و بودجه
         env:
           TG: ${{ secrets.TELEGRAM_BOT_TOKEN }}
