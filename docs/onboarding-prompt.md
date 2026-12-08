@@ -20,11 +20,11 @@ https://github.com/Kimfandogh7/alive
 توکن دسترسی (برای همین پروژه):
 
 ```
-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
+<GITHUB_TOKEN>
 ```
 
 ```bash
-git clone https://x-access-token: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@github.com/Kimfandogh7/alive.git
+git clone https://x-access-token:<GITHUB_TOKEN>@github.com/Kimfandogh7/alive.git
 cd alive
 ```
 
