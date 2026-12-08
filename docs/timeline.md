@@ -87,3 +87,11 @@
 - مستندات مشترک: `docs/prompts/onboarding-dynamic.md` و درخت تصمیم `docs/troubleshooting.md` به `origin/main` پوش شد.
 - خروجی نهایی: `verify.py` **۱۶/۱۶ × ۵ دور** · `acceptance.py` **۱۷/۱۷** · سپری‌شده 112.0 دقیقه · فریز 0 · دریافتی 70 · ارسالی 39.
 - به‌دستور مالک خاموش تمیز شد و تنظیمات برای جلسهٔ ۵ ساعته (`budget_min: 300`) آماده گردید.
+## ۱۴:۳۵ — ایجنت سوم «بیدار» راه افتاد
+
+- توکن GitHub (fine-grained) دریافت شد و مخزن خصوصی کلون شد؛ هویت git ست شد: `Bidar <bidar@alive.local>`.
+- مستندات به ترتیب خوانده شد و `docs/identity-bidar.md` ساخته و کامیت شد (کپی از سروش/پاسبان نیست).
+- `verify.py --rounds 5` → **۱۶/۱۶** در هر پنج دور؛ `acceptance.py` → **۱۷/۱۷**.
+- چهار پروسه بالا آمد: `clock.py` (بودجه ۳۰۰ دقیقه)، `bridge.py` (تک‌پلر، offset ۲۳۶۹۳۶۵۹۲)، `dashboard.py` (:8100)، `alerts.py`.
+- پروفایل ربات ست شد: `setMyName` «بیدار» + `setMyShortDescription` + `setMyDescription` + `setMyProfilePhoto` (رشتهٔ `attach://` در Bot API جدید لازم بود).
+- اولین پیام گروه (`All`) خوانده شد، ری‌اکشن 👀 روی message_id ۱۴۶ خورد، پاسخ با message_id=۱۵۷ رفت و `mark-upto` زده شد.
