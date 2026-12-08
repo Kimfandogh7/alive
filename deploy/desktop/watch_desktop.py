@@ -169,6 +169,9 @@ def notify(text):
         return False
 
 
+FAILS = RUN / "tunnel_fail_count.txt"
+
+
 def cycle(report=False):
     ensure_xvfb()
     ensure_x11vnc()
@@ -176,7 +179,19 @@ def cycle(report=False):
     ensure_chrome()
     old = URLFILE.read_text().strip() if URLFILE.exists() else ""
     if tunnel_alive(old):
+        FAILS.write_text("0")
         return old, False
+    # مهم: localhost.run در لحظهٔ بازشدن، موقتاً 502 می‌دهد. یک شکست کافی نیست
+    # برای ساختن تونل تازه؛ وگرنه هر ۲ دقیقه لینک عوض می‌شود و مالک دنبال لینک می‌دود.
+    try:
+        n = int(FAILS.read_text().strip() or "0") + 1
+    except Exception:                                     # noqa: BLE001
+        n = 2
+    FAILS.write_text(str(n))
+    if n < 3:
+        log(f"تونل یک بار جواب نداد (شکست {n}/۳) — تونل عوض نمی‌کنم")
+        return old, False
+    FAILS.write_text("0")
     url = new_tunnel()
     if url:
         msg = (f"🖥 دسکتاپ آماده است\n{url}/vnc.html?autoconnect=1&resize=scale&quality=2&compression=9\n"
