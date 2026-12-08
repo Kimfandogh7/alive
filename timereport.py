@@ -1,0 +1,104 @@
+"""گزارش زمان و زنده بودن — اعداد همیشه زنده، نه از پیش نوشته.
+
+این اسکریپت هیچ متن آماده‌ای ندارد؛ هر بار از run/clock.json و run/bridge_* می‌خواند
+و خروجی را همان لحظه می‌سازد.
+
+استفاده:
+    python3 timereport.py              # چاپ
+    python3 timereport.py --send       # ساخت و ارسال به مالک
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+RUN = os.path.join(BASE, os.environ.get("WORKDIR", "run"))
+
+
+def load(name, default=None):
+    p = os.path.join(RUN, name)
+    if not os.path.exists(p):
+        return default
+    try:
+        return json.load(open(p, encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def hm(seconds):
+    m, s = divmod(int(max(0, seconds)), 60)
+    h, m = divmod(m, 60)
+    if h:
+        return f"{h} ساعت و {m} دقیقه"
+    return f"{m} دقیقه و {s} ثانیه"
+
+
+def count(name):
+    p = os.path.join(RUN, name)
+    return sum(1 for line in open(p, encoding="utf-8") if line.strip()) if os.path.exists(p) else 0
+
+
+def build():
+    clock = load("clock.json", {})
+    hb = load("bridge_heartbeat.json", {})
+    now = datetime.now(timezone.utc)
+
+    t = now.astimezone(ZoneInfo("Asia/Tehran"))
+    j = now.astimezone(ZoneInfo("Africa/Johannesburg"))
+
+    elapsed = clock.get("session_elapsed_s", 0)
+    left = clock.get("budget_left_s", 0)
+    pid = hb.get("pid")
+    alive = bool(pid) and os.path.exists(f"/proc/{pid}")
+    seen = 0
+    try:
+        seen = int(open(os.path.join(RUN, "inbox_seen.txt")).read().strip() or 0)
+    except Exception:
+        pass
+    total = count("inbox.jsonl")
+
+    lines = [
+        f"🕒 تهران: {t:%H:%M:%S}  ({t:%Y-%m-%d})",
+        f"🌍 UTC: {now:%H:%M:%S}   ·  ژوهانزبورگ: {j:%H:%M:%S}",
+        "",
+        f"⏱ زنده بوده‌ام: {hm(elapsed)}",
+        f"⏳ از بودجهٔ ۲ ساعت مانده: {hm(left)}",
+        "",
+        f"🔌 پل تلگرام: {'زنده' if alive else 'خاموش'} (pid {pid or '—'})",
+        f"📥 پیام‌ها: {total} دریافتی · {seen} پاسخ‌داده‌شده · {max(0, total - seen)} در صف",
+        f"📤 ارسالی: {count('outbox.jsonl')}",
+    ]
+    if clock.get("freezes_detected"):
+        lines.append(f"⏸ فریزهای شناسایی‌شده: {clock['freezes_detected']} بار "
+                     f"({clock.get('total_freeze_s', 0):.0f} ثانیه)")
+    if clock.get("budget_done"):
+        lines.append("\n🏁 بودجهٔ ۲ ساعت تمام شد — این آخرین گزارش من است.")
+    return "\n".join(lines)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--send", action="store_true")
+    ap.add_argument("--to", type=int)
+    a = ap.parse_args()
+
+    text = build()
+    if a.send:
+        import config as cfg_mod
+        cfg_mod.load_env()
+        chat = a.to or (cfg_mod.parse_args(["--status"]).allow_chat_ids or [None])[0]
+        if not chat:
+            chat = int(os.environ.get("ALLOW_CHAT_IDS", "0").split(",")[0])
+        subprocess.run([sys.executable, os.path.join(BASE, "send.py"),
+                        "--to", str(chat), "--text", text], check=True)
+        return 0
+    print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
