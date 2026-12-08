@@ -225,3 +225,32 @@ Playwrightِ معمول به shadow-rootِ بسته راه ندارد («Closed-
 **نتیجه:** کلید = دریچهٔ مصرف، نه جایگزینِ حساب. اگر هدف، یک حسابِ ارنا و دسترسیِ پایدار است،
 باید همان مسیرِ ثبت‌نام/ورود حل شود — که برای گوگل OAuth می‌شود و برای دامنهٔ غیرگوگل، ایمیلِ
 تأیید («Confirm Your Signup»).
+
+## درس ۲۴ — دامنهٔ `example.com` هم رد شد؛ سیاستِ ارنا «صندوقِ واقعی» است (۲۱:۴۰ UTC)
+
+برای دیدنِ اینکه تشخیصِ `needs_verify_email` درست کار می‌کند، مسیرِ ایمیل را با
+`probe_user@example.com` زدم (`signup_email.py`):
+
+```
+"submit": "Continue with email",
+"domain_rejected": true,          ← «This email domain is not permitted»
+"needs_verify_email": false,
+"security_check": false
+```
+
+و مقایسه با `btsb2413@gmail.com`:
+
+```
+"domain_rejected": false,  "google_redirect": true,  "needs_verify_email": false
+```
+
+**یعنی:** ارنا فقط «ایمیلِ موقت» را رد نمی‌کند — `example.com` (که اصلاً صندوق ندارد) را هم رد
+می‌کند. سیاستش عملاً «دامنه‌ای که صندوقِ واقعی دارد» است، نه «لیستِ سیاه».
+پس **یاهو/اوتلوک باید باز شود** (صندوقِ واقعی)، و دامنه‌های بدونِ MX رد می‌شوند.
+
+**سه تشخیصِ دقیق در `signup_email.py`:** `domain_rejected` («email domain is not permitted»)،
+`google_redirect` («to continue to arena» / «sign in with google»)، `needs_verify_email`
+(«confirm your signup» / «check your inbox»). هر کدام جدا گزارش می‌شود تا پاسخِ «چرا رد شد»
+حدس نباشد.
+
+**شاهد:** خروجی بالا (دو اجرا، ۲۱:۴۰). پیام‌های ۵۰۸/۵۰۵.
