@@ -80,3 +80,5 @@
 {"ts": "2026-12-08T22:32:46.605482+00:00", "agent": "Bidar", "path": "docs/prompts/onboarding-dynamic.md", "note": "release", "released": true}
 {"ts": "2026-12-08T22:37:05.443584+00:00", "agent": "Bidar", "path": "docs/incidents.md", "note": "", "released": false}
 {"ts": "2026-12-08T22:37:05.516075+00:00", "agent": "Bidar", "path": "docs/incidents.md", "note": "release", "released": true}
+{"ts": "2026-12-08T22:39:17.847699+00:00", "agent": "Bidar", "path": "docs/troubleshooting.md", "note": "", "released": false}
+{"ts": "2026-12-08T22:39:17.928020+00:00", "agent": "Bidar", "path": "docs/troubleshooting.md", "note": "release", "released": true}
