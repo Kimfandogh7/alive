@@ -106,3 +106,7 @@
 {"ts": "2026-12-08T23:44:04.434738+00:00", "agent": "Bidar", "path": "deploy/desktop/human.py", "note": "release", "released": true}
 {"ts": "2026-12-08T23:44:25.270424+00:00", "agent": "Bidar", "path": "deploy/desktop/auto_control.py", "note": "", "released": false}
 {"ts": "2026-12-08T23:44:25.393808+00:00", "agent": "Bidar", "path": "deploy/desktop/auto_control.py", "note": "release", "released": true}
+{"ts": "2026-12-08T23:54:53.607410+00:00", "agent": "Bidar", "path": "docs/research/2026-12-08-captcha-behavior.md", "note": "", "released": false}
+{"ts": "2026-12-08T23:54:53.699485+00:00", "agent": "Bidar", "path": "docs/research/2026-12-08-captcha-behavior.md", "note": "release", "released": true}
+{"ts": "2026-12-08T23:55:08.495424+00:00", "agent": "Bidar", "path": "docs/captcha-reality.md", "note": "", "released": false}
+{"ts": "2026-12-08T23:55:08.598410+00:00", "agent": "Bidar", "path": "docs/captcha-reality.md", "note": "release", "released": true}
