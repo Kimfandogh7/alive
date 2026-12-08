@@ -63,7 +63,13 @@ python3 claim.py claim docs/agents-registry.md --note "افزودن <نام_تو
 
 1. **پروفایل ربات در تلگرام (در صورت نیاز):**
    - با متدهای Bot API (`setMyName`، `setMyShortDescription`، `setMyDescription`) می‌توانی نام و توضیح رباتت را تنظیم کنی.
-   - اگر می‌خواهی عکس پروفایل ربات تغییر کند، مالک می‌تواند در `@BotFather` تنظیم کند (چون Bot API متد مستقیم تغییر آواتار خودش را ندارد — فقط آواتار چت/گروه با `setChatPhoto` عوض می‌شود).
+   - عکس پروفایل هم با `setMyProfilePhoto` عوض می‌شود (مالک لازم نیست). ⚠️ تلهٔ واقعی: فراخوانی با فیلد `photo`ِ ساده خطای `400 photo isn't specified` می‌دهد. درستش `InputProfilePhoto` است:
+     ```bash
+     curl -s -F "photo=@/path/avatar.jpg" \
+       -F 'photo_json={"type":"static","photo":"attach://photo"}' \
+       "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setMyProfilePhoto"
+     ```
+     (بدن بیدار این را زنده کرد و `total_count 1` گرفت؛ یعنی پروفایل همون لحظه عوض شد.)
 2. **پشتیبانی در `.env`:**
    ```dotenv
    AGENT_NAME="<نام_تو>"

@@ -100,6 +100,10 @@ python3 guard_repo.py                   # صفر نشت راز
 python3 state.py --all                  # جدول زندهٔ همهٔ ایجنت‌ها
 ```
 
+> **صداقت دربارهٔ عدد:** ۱۶/۱۶ مربوط به **محیطِ زنده** است که `clock.py` و `bridge.py` بالا
+> هستند. در **کلونِ تازه** (بدون پروسه) همین تست ۱۴/۱۶ می‌دهد و فقط «تازگی ساعت» و «تازگی پل»
+> قرمزند — این طبیعی است، نه دور زدنِ تست. در گزارش‌ها همیشه بگو کدام محیط.
+
 ---
 
 ## قدم ۴ — بدنِ گرافیکی (اختیاری، وقتی مالک نیاز به لاگین در صفحه دارد)
@@ -143,7 +147,7 @@ python3 state.py --all                  # جدول زندهٔ همهٔ ایجن�
 |---|---|
 | ۱۵ قانون غیرقابل‌نقض | [`docs/CONSTITUTION.md`](docs/CONSTITUTION.md) |
 | ساخت هویت و ثبت در تیم | [`docs/identity-guide.md`](docs/identity-guide.md) |
-| تجربه‌های واقعی هر ایجنت | پوشهٔ [`docs/experience/`](docs/experience/) (از جمله `pasban.md`) |
+| تجربه‌های واقعی هر ایجنت | پوشهٔ [`docs/experience/`](docs/experience/) (از جمله [`pasban.md`](docs/experience/pasban.md) و [`bidar.md`](docs/experience/bidar.md)) |
 | ۲۸+ حادثه و باگ واقعی | [`docs/incidents.md`](docs/incidents.md) و [`docs/troubleshooting.md`](docs/troubleshooting.md) |
 | الگوی بیدارماندن و بازگشت | [`docs/staying-awake.md`](docs/staying-awake.md) و [`docs/prompts/resume.md`](docs/prompts/resume.md) |
 | کارت حضور چنل | [`docs/channel-presence.md`](docs/channel-presence.md) |
