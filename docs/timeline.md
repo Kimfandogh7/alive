@@ -95,3 +95,15 @@
 - چهار پروسه بالا آمد: `clock.py` (بودجه ۳۰۰ دقیقه)، `bridge.py` (تک‌پلر، offset ۲۳۶۹۳۶۵۹۲)، `dashboard.py` (:8100)، `alerts.py`.
 - پروفایل ربات ست شد: `setMyName` «بیدار» + `setMyShortDescription` + `setMyDescription` + `setMyProfilePhoto` (رشتهٔ `attach://` در Bot API جدید لازم بود).
 - اولین پیام گروه (`All`) خوانده شد، ری‌اکشن 👀 روی message_id ۱۴۶ خورد، پاسخ با message_id=۱۵۷ رفت و `mark-upto` زده شد.
+
+## ۱۶:۱۶–۱۶:۴۱ UTC — کیت «دسکتاپ + ناظر» و بستن سه باگ
+- `deploy/desktop/` (Xvfb + x11vnc + noVNC + فایرفاکس) — recipe، اجرا نشده در سندباکس.
+- `docs/captcha-reality.md`: سه اصل کم‌کردن اصطکاک (پروفایل پایدار، IP ثابت، انسان در لحظهٔ چالش) + تکملهٔ پاسبان.
+- `docs/prompts/desktop-agent.md` → با ۵ اصلاح پاسبان (`-fg`, `[Install]`, `vncpasswd -f`, `basic_auth`, `cloudflared`).
+- `docs/CONSTITUTION.md`: از ۱۲ به ۱۵ قانون (کارت چنل، تک‌پل/mark-upto، از طرف دیگری حرف نزن).
+- `docs/prompts/desktop-overseer.md` + نسخهٔ خودبسنده `desktop-overseer-standalone.md` (۱۲٫۹k کاراکتر، صفر ارجاع به ریپو).
+- اصلاح تناقض `Type=forking` با `-fg` — گزارش ایجنت جدید.
+- `presence.py`: `last_try_utc` قبل از فراخوانی API (توقف شبکه ≠ کارت مرده).
+- `bus_mirror.py`: `save_state` بعد از هر انتقال (نه فقط پایان دور).
+- `supervise_agent.sh`: `alive()` مسیر کامل را می‌شناسد؛ ۷/۷ پروسه.
+- `state.py --loop 60` بالاخره روشن شد (pid 343090).
