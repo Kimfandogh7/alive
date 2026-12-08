@@ -46,12 +46,15 @@ class TelegramClient:
             read_timeout=self.poll_timeout + 20,
         )
 
-    def send_message(self, chat_id, text):
-        return self._call("sendMessage", {
+    def send_message(self, chat_id, text, parse_mode=None):
+        payload = {
             "chat_id": chat_id,
             "text": (text or "")[:4000],
             "disable_web_page_preview": "true",
-        })
+        }
+        if parse_mode:
+            payload["parse_mode"] = parse_mode
+        return self._call("sendMessage", payload)
 
     def send_photo(self, chat_id, path, caption=""):
         """آپلود multipart عکس — بدون کتابخانهٔ بیرونی."""

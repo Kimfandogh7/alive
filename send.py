@@ -26,6 +26,7 @@ def main():
     ap.add_argument("--text")
     ap.add_argument("--file")
     ap.add_argument("--workdir", default="run")
+    ap.add_argument("--md", choices=["html", "markdown"], help="قالب‌بندی تلگرام (برای کد بلوک و کپی‌شدن)")
     a = ap.parse_args()
 
     cfg_mod.load_env()
@@ -47,7 +48,7 @@ def main():
     res, err = None, None
     for attempt in range(3):
         try:
-            res = client.send_message(a.to, text)
+            res = client.send_message(a.to, text, parse_mode=(a.md.upper() if a.md else None))
             break
         except TelegramError as e:
             err = e
