@@ -173,6 +173,9 @@ def do_update(chat):
     if not mid:
         return do_send(chat or st.get("chat"))
     cli = get_client()
+    # تلاش را قبل از صدا زدن ثبت کن: اگر شبکه قطع شود، «تلاش شده ولی ناموفق» دیده شود نه «کارت مرده»
+    st["last_try_utc"] = now().isoformat(timespec="seconds")
+    save_state(st)
     ok, note = True, ""
     try:
         cli.edit_message(chat or st.get("chat"), mid, render())
@@ -189,7 +192,7 @@ def do_update(chat):
     print(f"{'✅' if ok else '⚠️'} ویرایش · id={mid} · {now().strftime('%H:%M:%S')}{note}")
     if ok:
         st = load_state()
-        st["last_edit_utc"] = now().isoformat(timespec="seconds")
+        st["last_edit_utc"] = st["last_try_utc"] = now().isoformat(timespec="seconds")
         save_state(st)     # mtime تازه می‌شود؛ warden از همین می‌خواند
     return ok
 
