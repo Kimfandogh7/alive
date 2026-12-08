@@ -67,3 +67,14 @@
   صدا را از YouTube با **تطبیق مدت** (تحمل ۱۲ ثانیه) برمی‌دارد، MP3 192k با تگ می‌سازد.
 - تست واقعی: BTS — ARIRANG (۱۴ ترک) → ۱۴/۱۴، اختلاف مدت ۰–۱s، ۵۶MB، همه به تلگرام رفت.
 - محدودیت ثبت‌شده: Bot API تلگرام فایل >۵۰MB را نمی‌فرستد → فایل‌ها تک‌تک ارسال شدند.
+
+## ۱۴:۲۷ — جلسهٔ ۳ آغاز شد (ایجنت سوم: آوا)
+
+- کلون تازه، هویت git ست شد (آوا <ava@alive.local>)؛ `.env` از روی مقادیر مالک (chmod 600).
+- `net_check.py` → `@Agent1bot_bot` سالم؛ webhook خالی؛ ۷۰ پیام معلق در گروه -1005894331332
+  مصرف و در `run/inbox.jsonl` ثبت شد (offset جدید ذخیره شد).
+- هر چهار پروسه بالا آمد: clock (بودجهٔ ۳۰۰ دقیقه از `run/session.json`)، bridge (flock، یک poller)،
+  dashboard (:8100)، alerts (۱۰/۵/۲).
+- `verify.py --rounds 5` → **۱۶/۱۶ در هر پنج دور** (بعد از `pip3 install imageio-ffmpeg`؛ چک ffmpeg
+  در هر ۵ دور اولیه رد شده بود).
+- پروفایل ربات ست شد: setMyName/setMyShortDescription/setMyDescription/setMyProfilePhoto (آواتار موج صوتی).
