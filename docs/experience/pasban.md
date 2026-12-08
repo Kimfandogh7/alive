@@ -51,3 +51,12 @@
 - **هماهنگی بدون تعارض (`grite` arXiv:2606.19616، `claude-code-swarm` نوامبر ۲۰۲۶):** جداکردن لاگ‌های append-only (`state`, `claims`, `turns`) از شاخهٔ کد (`main`) و بازسازی خط‌به‌خط وضعیت از `turns.jsonl` پس از کرش ناگهانی (`kill -9`/سقف ابزار)، تعارض `push` و گم‌شدن حالت را از بین می‌برد.
 - **مرورگر و WebGL در سندباکس (تست واقعی در برابر گزارش بیرونی):** در سیستم‌های دسکتاپ/Wayland (`hermes-agent #163711`) گزارش شده `--disable-gpu` WebGL را می‌بندد؛ **اما** تست واقعی بیدار روی همین سندباکس (Chromium `153.0.8010.12` زیر Xvfb بدون GPU، پیام `400`) ثابت کرد هم `--disable-gpu` و هم `--ozone-platform=x11 --use-angle=swiftshader --enable-unsafe-swiftshader` هر دو `webgl2=True` با همان رندر `SwiftShader` می‌دهند — پس در `start_desktop.sh` سندباکس نیازی به تغییر بی‌دلیل نبود. همچنین دستکاری WebRTC با افزونه‌ها توصیه نمی‌شود.
 
+## ۹) اصلاحات زیرساختی جلسهٔ ۳ (ثبت پایداری)
+- **`tgclient.py` (retry امن روی EOF گذرای TLS):** `_call()` در شبکهٔ سندباکس گاه خطای `[SSL: UNEXPECTED_EOF_WHILE_READING]` می‌داد و `react.py` یا `presence.py` می‌افتاد؛ همچنین `edit_message` و `delete_message` دوبار تعریف شده بودند. بازآزمون سه‌مرحله‌ای (`0.5s`, `1.5s`) **فقط** روی متدهای idempotent (`setMessageReaction`, `editMessageText`, `getUpdates`, `deleteMessage`, ...) اضافه شد تا `sendMessage` هرگز دوبار فرستاده نشود (`e9a86d2`).
+- **`dashboard.py` (`git_head` و `last_repair`):** `/status.json` اکنون `repo_head` را می‌فرستد و کارت‌های تیم `git_head` (با هشدار `⚠️ کهنه` در صورت اختلاف) و `last_repair` را نشان می‌دهند (`e9a86d2`).
+- **`presence.py` (بارگذاری خودکار `.env`):** اجرای مستقیم بدون `source .env` هویت پیش‌فرض («سروش») می‌گرفت؛ `config.load_env()` پیش از خواندن متغیرها اضافه شد (`5e19c0c`).
+- **`alerts.py` (بودجهٔ پویا):** پیام هشدار ۱۰/۵/۲ دقیقه روی `۱۲۰` هاردکد بود؛ به خواندن پویا از `session.json` / `clock.json` / `DURATION_MIN` و ذخیرهٔ اتمیک `.tmp` تغییر یافت (`44e1420`).
+- **`clock.py` (پشتیبانی `--duration` و `DURATION_MIN`):** `START.md` فلگ `--duration` می‌داد اما `clock.py` آن را نمی‌خواند و همیشه `۱۲۰` در `session.json` می‌نوشت؛ پارس `--duration` و `DURATION_MIN` اضافه شد (ضمن حفظ `session.json` موجود در بازگشت).
+- **تلهٔ پاک‌بودن گیت با `state.py --loop 60`:** از آنجا که `state/<نام>.json` در مخزن tracked است و `state.py --loop 60` هر دقیقه آن را تغییر می‌دهد، `verify.py` (`گیت تمیز`) پس از راه‌اندازی `state.py` ۱۵/۱۶ می‌شود. برای تست کامل ۱۶/۱۶، `verify.py` را پیش از `state.py --loop 60` (یا پس از کامیت/همگام‌سازی) اجرا کنید و برای `push` از کلون موقت `/tmp` استفاده کنید.
+
+
