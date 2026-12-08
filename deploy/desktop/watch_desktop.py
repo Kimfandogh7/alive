@@ -72,16 +72,36 @@ def ensure_websockify():
 
 
 def ensure_chrome():
-    if pgrep("chrome-linux64/chrome") or pgrep("opt/google/chrome/chrome"):
+    """مرورگرِ دسکتاپ: فقط کروم رسمی گوگل + پروفایل تازهٔ اختصاصی.
+
+    درس حادثهٔ ۱۴: اگر کرومِ playwright (Chrome for Testing) هم‌زمان زنده باشد،
+    قفلِ پروفایل باعث می‌شود ویجتِ Turnstile هرگز رندر نشود و صفحه «Loading...» بماند.
+    پس اول آن را می‌کشیم و بعد کروم رسمی را با پروفایل تازه بالا می‌آوریم.
+    """
+    official = CHROME_CANDIDATES[0]
+    if Path(official).exists():
+        # کروم آزمایشی نباید روی نمایشگر بماند
+        if pgrep("ms-playwright/chromium"):
+            log("کروم playwright زنده بود — می‌کشم تا قفل پروفایل آزاد شود")
+            sh("pkill -9 -f 'ms-playwright/chromium-[0-9]*/chrome-linux64/chrom[e]'")
+            time.sleep(2)
+        if pgrep("opt/google/chrome/chrome"):
+            return
+        use, prof = official, f"{RUN}/profile_official"
+    else:
+        if pgrep("chrome-linux64/chrome") or pgrep("opt/google/chrome/chrome"):
+            return
+        use, prof = CHROME, f"{RUN}/profile"
+    if not Path(use).exists():
+        log("مرورگری نیست — `python3 -m playwright install chromium` لازم است")
         return
-    if not Path(CHROME).exists():
-        log("Chromium نصب نیست — `python3 -m playwright install chromium` لازم است")
-        return
-    log(f"مرورگر مرده — بالا می‌آورم ({CHROME})")
+    Path(prof).mkdir(parents=True, exist_ok=True)
+    log(f"مرورگر مرده — بالا می‌آورم ({use})")
     subprocess.Popen(
-        f"setsid nohup env DISPLAY=:99 {CHROME} --no-sandbox --disable-gpu --disable-dev-shm-usage "
-        f"--window-position=0,0 --window-size=1280,860 --no-first-run --no-default-browser-check "
-        f"--user-data-dir={RUN}/profile about:blank > {RUN}/chrome.log 2>&1 &", shell=True)
+        f"setsid nohup env DISPLAY=:99 {use} --no-sandbox --disable-gpu --disable-dev-shm-usage "
+        f"--no-first-run --no-default-browser-check --disable-session-crashed-bubble "
+        f"--window-position=0,0 --window-size=1280,900 "
+        f"--user-data-dir={prof} about:blank > {RUN}/chrome.log 2>&1 &", shell=True)
     time.sleep(4)
 
 
