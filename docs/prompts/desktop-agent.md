@@ -22,12 +22,18 @@
 مرحله ۱ — نصب پایه (یک بلوک، با توضیح)
   sudo apt update
   sudo apt install -y xfce4 xfce4-goodies tigervnc-standalone-server tigervnc-common \
-      xvfb dbus-x11 novnc websockify caddy firefox fonts-noto-color-emoji
+      xvfb dbus-x11 novnc websockify caddy fonts-noto-color-emoji
+  # مرورگر: در اوبونتو ۲۴٫۰۴ پکیج firefox در واقع snap است. اگر snap روی این سرور کار نمی‌کند:
+  #   sudo snap install firefox   (روش رسمی)
+  #   یا جایگزین بدون snap: sudo apt install -y firefox-esr   (اگر مخزن دارد)
+  # روی کانتینر بدون systemd، snap کار نمی‌کند → از firefox-esr یا chromium استفاده کن.
   # چرا: xfce سبک است، tigervnc ساده، novnc صفحه را در مرورگر می‌دهد، caddy خودش HTTPS می‌گیرد
 
 مرحله ۲ — کاربرِ مخصوص
   sudo adduser --disabled-password --gecos "" desk
-  sudo -iu desk vncpasswd       # رمز را مالک می‌گوید
+  # رمز را مالک می‌گوید؛ غیرتعاملی بنویس تا اسکریپت گیر نکند:
+  printf '%s\n' "$VNCPASS" | sudo -iu desk vncpasswd -f > /home/desk/.vnc/passwd
+  sudo chown desk:desk /home/desk/.vnc/passwd && sudo chmod 600 /home/desk/.vnc/passwd
   sudo -iu desk bash -c 'mkdir -p ~/.vnc && printf "#!/bin/sh\nunset SESSION_MANAGER\nunset DBUS_SESSION_BUS_ADDRESS\nexec startxfce4\n" > ~/.vnc/xstartup && chmod +x ~/.vnc/xstartup'
 
 مرحله ۳ — سرویس systemd (تا با ری‌استارت سرور هم بالا بیاید)
@@ -38,7 +44,9 @@
   [Service]
   User=desk
   WorkingDirectory=/home/desk
-  ExecStart=/usr/bin/tigervncserver :1 -geometry 1440x900 -depth 24 -localhost yes -rfbauth /home/desk/.vnc/passwd
+  Type=forking
+  PIDFile=/home/desk/.vnc/hostname:1.pid
+  ExecStart=/usr/bin/tigervncserver :1 -geometry 1440x900 -depth 24 -localhost yes -fg -rfbauth /home/desk/.vnc/passwd
   ExecStop=/usr/bin/tigervncserver -kill :1
   Restart=always
   RestartSec=5
@@ -48,22 +56,31 @@
 
 مرحله ۴ — noVNC روی localhost
   فایل: /etc/systemd/system/novnc.service
+  [Unit]
+  Description=noVNC
+  After=vncdesk.service
   [Service]
   ExecStart=/usr/bin/websockify --web=/usr/share/novnc 127.0.0.1:6081 127.0.0.1:5901
   Restart=always
+  [Install]
+  WantedBy=multi-user.target
   نکته: فقط 127.0.0.1 — هیچ‌وقت 0.0.0.0 بدون TLS.
 
 مرحله ۵ — دسترسی امن (دو مسیر، یکی را انتخاب کن)
   الف) دامنه + Caddy:
      /etc/caddy/Caddyfile
      desk.example.com {
-       basicauth { owner <HASH> }
+       basic_auth /* {
+         owner <HASH>
+       }
        reverse_proxy 127.0.0.1:6081
      }
+     # در Caddy خیلی جدید نام دستور basic_auth است؛ در نسخه‌های قدیمی‌تر basicauth /* { ... }
      hash را با: caddy hash-password --plaintext 'رمز'
   ب) بدون دامنه: Cloudflare Tunnel
-     cloudflared tunnel --url http://127.0.0.1:6081
-     (لینک عمومی می‌دهد؛ روی همان یک مسیر Basic Auth بگذار)
+     cloudflared tunnel --url http://127.0.0.1:6082
+     نکته: خودِ cloudflared احراز هویت نمی‌گذارد. پس یک Caddy محلی با basic_auth روی 6082 بگذار
+     که به 6081 پروکسی کند، یا روی دامنه از Cloudflare Access استفاده کن.
 
 مرحله ۶ — فایروال
   sudo ufw allow OpenSSH; sudo ufw allow 80,443/tcp; sudo ufw enable
@@ -82,6 +99,13 @@
 
 تحویل نهایی (این را به مالک بده)
   آدرس، نام کاربری Basic Auth، رمز VNC، و یک عکس از صفحه که نشان دهد فایرفاکس باز است.
+
+درس‌های کد‌ریویو (پاسبان) که در بالا اعمال شد
+* `-fg` برای tigervncserver وگرنه systemd با Restart=always هر ۵ ثانیه ری‌استارت می‌زند
+* `[Unit]`/`[Install]` در novnc.service تا `enable` کار کند
+* `vncpasswd -f` غیرتعاملی
+* `basic_auth /*` در Caddy v2
+* cloudflared به‌تنهایی Auth ندارد
 
 ممنوع
   * لاگین خودکار جای مالک
