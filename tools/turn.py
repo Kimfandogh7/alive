@@ -305,8 +305,9 @@ def main(argv=None):
     np_path = RUN / "next-prompt.md"
     np_path.write_text(render_next_prompt(did, a), encoding="utf-8")
 
-    if not a.no_state:
-        st = refresh_state()  # نوشتن نهایی محلی با turns این نوبت
+    # state فقط وقتی بعد از کامیت تازه شود که کامیتی نبوده (وگرنه گیت کثیف می‌ماند).
+    if not a.no_state and not (a.commit and not a.sync):
+        st = refresh_state()
         if st and st[0] and not state_note:
             state_note = st[1]
     print(f"✅ turn {no} ثبت شد · commit={commit or '—'} · "

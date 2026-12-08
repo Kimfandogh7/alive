@@ -2,11 +2,11 @@
   "agent": "بیدار",
   "status": "online",
   "online_since": "2026-12-08T14:30",
-  "left_min": 206.4,
-  "heartbeat_utc": "2026-12-08T16:04:27+00:00",
+  "left_min": 205.6,
+  "heartbeat_utc": "2026-12-08T16:05:17+00:00",
   "last_error": "",
   "message_id": 9,
   "offset": 236936704,
-  "turns": 18,
-  "updated_utc": "2026-12-08T16:04:36+00:00"
+  "turns": 19,
+  "updated_utc": "2026-12-08T16:05:21+00:00"
 }
