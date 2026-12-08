@@ -140,8 +140,18 @@ def c_clock_fresh():
         return False, "clock.json نیست (clock.py اجرا نشده)"
     d = json.load(open(p, encoding="utf-8"))
     age = (datetime.now(timezone.utc) - datetime.fromisoformat(d["now_utc"])).total_seconds()
-    consistent = abs((d["session_elapsed_s"] + d["budget_left_s"]) - 7200) <= 2
-    return age < 15 and consistent, f"عمر={age:.0f}s · جمع=7200? {'بله' if consistent else 'خیر'}"
+    # بودجه از session.json خوانده می‌شود، نه عدد ثابت 7200 (جلسهٔ ۲ = ۵ ساعت)
+    budget = 7200
+    sp = os.path.join(RUN, "session.json")
+    if os.path.exists(sp):
+        try:
+            budget = float(json.load(open(sp, encoding="utf-8")).get("budget_min", 120)) * 60
+        except Exception:
+            pass
+    total = d["session_elapsed_s"] + d["budget_left_s"]
+    consistent = abs(total - budget) <= 3
+    return age < 15 and consistent, (f"عمر={age:.0f}s · جمع={total:.0f}s در برابر بودجهٔ {budget:.0f}s "
+                                     f"{'✅' if consistent else '❌'}")
 
 
 def c_bridge_fresh():
