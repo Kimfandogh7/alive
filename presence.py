@@ -163,7 +163,11 @@ def do_update(chat):
     try:
         cli.edit_message(chat or st.get("chat"), mid, render())
     except Exception as e:
-        ok, note = False, f" · {str(e)[:100]}"
+        msg = str(e)
+        if "message is not modified" in msg:
+            ok, note = True, " · بدون تغییر"
+        else:
+            ok, note = False, f" · {msg[:100]}"
     print(f"{'✅' if ok else '⚠️'} ویرایش · id={mid} · {now().strftime('%H:%M:%S')}{note}")
     return ok
 
