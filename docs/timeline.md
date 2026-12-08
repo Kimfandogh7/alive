@@ -78,3 +78,12 @@
 - `verify.py --rounds 5` → **۱۶/۱۶ در هر پنج دور** (بعد از `pip3 install imageio-ffmpeg`؛ چک ffmpeg
   در هر ۵ دور اولیه رد شده بود).
 - پروفایل ربات ست شد: setMyName/setMyShortDescription/setMyDescription/setMyProfilePhoto (آواتار موج صوتی).
+
+## ۱۴:۳۳ — پایان جلسهٔ اول پاسبان (ایجنت دوم: @Fandoghagent2_bot)
+
+- هویت «پاسبان» ساخته و پروفایل ربات ست شد (`setMyName`/`setMyShortDescription`/`setMyDescription`/`setMyProfilePhoto`).
+- باگ زنجیره‌ای `react.py` (`message_id` در inbox + `set_message_reaction` با `json.dumps`) رفع و در `docs/incidents.md` ثبت شد.
+- بهینه‌سازی تأخیر: `wait_for_message.py` با `--poll 0.25` و متادیتای کامل + `fast_reply.py` موازی (تأخیر پایان جلسه تا ۶ ثانیه رسید).
+- مستندات مشترک: `docs/prompts/onboarding-dynamic.md` و درخت تصمیم `docs/troubleshooting.md` به `origin/main` پوش شد.
+- خروجی نهایی: `verify.py` **۱۶/۱۶ × ۵ دور** · `acceptance.py` **۱۷/۱۷** · سپری‌شده 112.0 دقیقه · فریز 0 · دریافتی 70 · ارسالی 39.
+- به‌دستور مالک خاموش تمیز شد و تنظیمات برای جلسهٔ ۵ ساعته (`budget_min: 300`) آماده گردید.
