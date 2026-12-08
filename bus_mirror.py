@@ -99,8 +99,14 @@ def post_bus(text):
     return r.returncode == 0, (r.stdout or r.stderr).strip()[:200]
 
 
+def norm(t):
+    return " ".join((t or "").split()).strip().lower()
+
+
 def cycle(st):
     did = 0
+    already = {norm(r.get("text")) for r in inbox_rows()
+               if r.get("chat_id") == GROUP}   # هر متنی که خودش از گروه آمده
     # ── ۱) تلگرام → اتوبوس
     rows = inbox_rows()
     for i, r in enumerate(rows):
@@ -125,11 +131,20 @@ def cycle(st):
         st["bus_upto"] = i + 1
         if r.get("from") in (ME, "گروه‌تلگرام") or r.get("mirror"):
             continue          # پیام خودم یا آینه‌شده → برنگردان (ضدحلقه)
+        if "تلگرام" in (r.get("from") or ""):
+            continue          # آینهٔ ایجنت دیگر از همان گروه → دوباره نفرست
         text = (r.get("text") or "").strip()
         if not text or text.startswith(PREFIX):
             continue
+        if norm(text) in already:
+            continue          # همین متن قبلاً در گروه بود → تکرار ممنوع (ضدحلقه)
+        sent_texts = st.setdefault("sent", [])
+        if norm(text) in sent_texts:
+            continue
         ok, out = send_tg(f"{PREFIX} {r.get('from')}: {text}")
         if ok:
+            sent_texts.append(norm(text))
+            st["sent"] = sent_texts[-300:]
             print(f"  → تلگرام: {r.get('from')}: {text[:60]}")
             did += 1
     save_state(st)
