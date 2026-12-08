@@ -118,3 +118,26 @@
 کاراکتری می‌شکند و پشت‌سرهم می‌فرستد.
 
 **درس:** «ارسال شد» فقط وقتی است که `message_id` برگشته باشد؛ خروجی غیرصفر را نادیده نگیر.
+
+## ۱۰) تعارض push در کار چند‌ایجنت
+
+**نشانه:** `git push` رد شد (`fetch first`), بعد `git pull --rebase` شکست با
+`fatal: empty ident name (for <user@e2b.local>) not allowed`.
+
+**علت دو تا بود:**
+1. ایجنت دیگر (پاسبان) هم روی `main` کامیت و push کرده بود → شاخه عقب افتاده بود.
+2. مخزن `user.name`/`user.email` نداشت؛ rebase برای بازنویسی کامیت به هویت نیاز دارد
+   و بدون آن متوقف می‌شود (من کامیت‌ها را با `-c user.email=...` می‌زدم، پس خودم متوجه نشده بودم).
+
+**رفع:**
+```bash
+git config user.email "sorush@alive.local"
+git config user.name  "Sorush"
+git fetch origin main && git rebase origin/main
+GIT_EDITOR=true git rebase --continue     # کامیت خالی → رد شود
+git push origin main
+```
+
+**درس:** در مخزن مشترک، هر ایجنت باید (۱) هویت git خودش را ست کند،
+(۲) قبل از هر push یک `fetch + rebase` بزند، (۳) فایل‌های مشترک مثل `docs/identity.md`
+را با نام خودش جدا کند تا تعارض کم شود.
