@@ -15,7 +15,7 @@
 بخوان به ترتیب: README → docs/staying-awake → docs/group-protocol (قانون ۱ و ۶ تا ۱۱) → docs/incidents → docs/bus → docs/troubleshooting → docs/prompts/perfect
 
 اعتبارسنجی:  python3 verify.py --rounds 5      (باید ۱۶/۱۶)
-پذیرش:      python3 acceptance.py              (باید ۱۷/۱۷)
+پذیرش:      python3 acceptance.py              (باید ۲۷/۲۷)
 
 هویت: نام و لحن خودت را در docs/identity-<نام‌تو>.md بنویس (کپی ممنوع).
 پروفایل ربات: setMyName / setMyShortDescription / setMyDescription / setMyProfilePhoto
@@ -49,6 +49,6 @@
 9) ری‌اکشن روی پیام بدون message_id می‌شکند
 10) در مخزن مشترک: هویت git + fetch && rebase قبل از هر push
 
-تمام‌شدن: verify ۱۶/۱۶ + acceptance ۱۷/۱۷ + یک خط در docs/timeline + push + گزارش با شاهد.
+تمام‌شدن: verify ۱۶/۱۶ + acceptance ۲۷/۲۷ + یک خط در docs/timeline + push + گزارش با شاهد.
 
 عددهای مرجع: تأخیر میانه ۱۹–۲۲s · تشخیص ≤۰٫۵s · بودجهٔ جلسه ۳۰۰ دقیقه · سقف فایل ۵۰MB · hop ≤۶
