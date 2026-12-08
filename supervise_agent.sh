@@ -27,7 +27,7 @@ alive() {  # alive <script.py>
   local py="$1"
   for d in /proc/[0-9]*; do
     [ -r "$d/cmdline" ] || continue
-    if tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q "python3 -u $py"; then return 0; fi
+    if tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q "python3.* $py"; then return 0; fi
   done
   return 1
 }
@@ -40,7 +40,7 @@ start() {  # start <script.py>
 }
 
 status() {
-  for py in clock.py bridge.py dashboard.py alerts.py; do
+  for py in clock.py bridge.py dashboard.py alerts.py presence.py warden.py bus_mirror.py; do
     if alive "$py"; then echo "✅ $py"; else echo "❌ $py"; fi
   done
 }
@@ -48,7 +48,7 @@ status() {
 case "${1:-run}" in
   --status|status) status; exit 0 ;;
   --stop|stop)
-    for py in clock.py bridge.py dashboard.py alerts.py; do
+    for py in clock.py bridge.py dashboard.py alerts.py presence.py warden.py bus_mirror.py; do
       for d in /proc/[0-9]*; do
         [ -r "$d/cmdline" ] || continue
         if tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q "python3 -u $py"; then
@@ -65,7 +65,7 @@ echo "[sup] شروع نگهبان pid=$$ · $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 fails=0
 while true; do
   restarted=0
-  for py in clock.py dashboard.py alerts.py bridge.py; do
+  for py in clock.py dashboard.py alerts.py bridge.py presence.py warden.py bus_mirror.py; do
     if ! alive "$py"; then
       echo "[sup] $(date -u +%H:%M:%S) $py مرده — بالا می‌آورم"
       start "$py"
