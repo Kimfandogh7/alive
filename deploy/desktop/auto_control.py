@@ -28,6 +28,34 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent
 DEFAULT_URL = "https://arena.ai"
 CHECKBOX_IFRAME = "iframe[src*='challenges.cloudflare.com']"
+# رشته‌هایی که ویجتِ Turnstile در صفحه می‌سازد؛ حضورشان = ویجت رندر شده.
+WIDGET_HINTS = ["cf-turnstile", "cf-turnstile-response", "turnstile"]
+
+
+def widget_state(pg):
+    """وضعیتِ ویجتِ Turnstile را از خودِ صفحه بخوان (نه از ایفریم).
+    چرا: چک‌باکس پشتِ shadow-rootِ بسته است و locator آن را نمی‌بیند (درس ۲۱)؛
+    ولی خودِ صفحه می‌داند ویجت هست و آیا توکن خورده."""
+    out = {"token": "", "widget_div": False, "hint": False, "shadow_note": ""}
+    try:
+        out["token"] = pg.evaluate(
+            """() => { const el=document.querySelector('[name=cf-turnstile-response]');
+                 return el ? (el.value||el.textContent||'').slice(0,40) : ''; }""")
+        out["widget_div"] = pg.evaluate(
+            """() => !!document.querySelector('div.cf-turnstile, [class*=cf-turnstile]')""")
+    except Exception:
+        pass
+    h = ""
+    try:
+        h = pg.content().lower()
+    except Exception:
+        pass
+    out["hint"] = any(w.lower() in h for w in WIDGET_HINTS)
+    has_cf_frame = any("challenges.cloudflare.com" in (f.url or "") for f in pg.frames)
+    if has_cf_frame and not out["token"] and not out["widget_div"]:
+        out["shadow_note"] = ("ایفریمِ کلادفلر هست ولی توکن/ویجت در صفحه دیده نمی‌شود — "
+                              "احتمالاً چک‌باکس پشتِ shadow-rootِ بسته است (قابلِ کلیک با Playwrightِ معمول نیست)")
+    return out
 # سلکتورهای ممکنِ چک‌باکس — هرکدام در هر فریم:
 CHECKBOX_SELS = ["input[type=checkbox]", "div[role=checkbox]",
                 ".recaptcha-checkbox", "#recaptcha-anchor"]
@@ -125,6 +153,8 @@ def run_once(chrome, profile, url, click, verify, timeout):
         result["turnstile_in_html"] = "turnstile" in html.lower()
 
         # چک‌باکس — در همهٔ فریم‌ها (نه فقط ایفریمِ کلادفلر)
+        w = widget_state(pg)
+        result["widget"] = w
         frame_url, box, nbox = find_checkbox(pg)
         result["checkbox"] = nbox
         result["checkbox_frame"] = (frame_url or "")[:100]
@@ -148,7 +178,15 @@ def run_once(chrome, profile, url, click, verify, timeout):
                                       or "continue with google" in h
                                       or "cf-turnstile-response" in h
                                       or "recaptcha" in h)
-            result["solved"] = bool(result.get("clicked_checkbox")) and still == 0
+            tok = ""
+            try:
+                tok = pg.evaluate(
+                    """() => { const el=document.querySelector('[name=cf-turnstile-response]');
+                         return el ? (el.value||el.textContent||'') : ''; }""")
+            except Exception:
+                pass
+            result["token_len"] = len(tok or "")
+            result["solved"] = (bool(result.get("clicked_checkbox")) and still == 0) or len(tok or "") > 20
             result["ok"] = (still == 0) and result["form_visible"]
             if result["solved"]:
                 result["why"] = "چک‌باکس کلیک شد و رفت؛ فرم/توکن حاضر است"
