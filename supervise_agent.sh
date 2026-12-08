@@ -21,6 +21,9 @@ RUN="run"
 mkdir -p "$RUN"
 SUP_PID="$RUN/supervisor.pid"
 
+# .env را بخوان تا AGENT_NAME/AGENT_BIO/AGENT_PROJECT به همهٔ پروسه‌ها برسد.
+# (درس: بدون این، dashboard/presence هویت پیش‌فرض می‌گیرند — کارت اشتباه)
+if [ -f .env ]; then set -a; . ./.env; set +a; fi
 export SOURCE="${SOURCE:-telegram}"   # پل باید با منبع درست بالا بیاید (نکتهٔ پاسبان)
 
 alive() {  # alive <script.py> — مسیر کامل یا نسبی، هر دو
@@ -70,13 +73,20 @@ echo "[sup] شروع نگهبان pid=$$ · $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 fails=0
 while true; do
   restarted=0
-  for py in clock.py dashboard.py alerts.py bridge.py presence.py warden.py bus_mirror.py; do
+  for py in clock.py dashboard.py alerts.py bridge.py presence.py bus_mirror.py; do
     if ! alive "$py"; then
       echo "[sup] $(date -u +%H:%M:%S) $py مرده — بالا می‌آورم"
       start "$py"
       restarted=1
     fi
   done
+  # warden حلقهٔ دائمی است؛ بدون آرگومان یک‌بار اجرا می‌شود و بلافاصله می‌میرد
+  # (→ ری‌استارت هر ۱۵ ثانیه). پس با --every 60 --heal بالا می‌آید.
+  if ! alive warden.py; then
+    echo "[sup] $(date -u +%H:%M:%S) warden.py مرده — بالا می‌آورم (--every 60 --heal)"
+    start warden.py --every 60 --heal
+    restarted=1
+  fi
   if [ "$restarted" -eq 1 ]; then
     fails=$((fails + 1))
     if [ "$fails" -ge 3 ]; then
