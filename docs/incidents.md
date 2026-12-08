@@ -172,3 +172,18 @@ cat > /tmp/msg.txt <<'EOF'
 
 هیرداک سینگل‌کوت‌شده هیچ تفسیری نمی‌کند. از این پس پیش‌فرض همین است.
 
+## ۱۲) بازنویسی .env و از دست رفتن توکن گیت‌هاب
+
+**نشانه:** بعد از یک `cp`، `git push` گفت `Invalid username or token`.
+
+**علت:** فایل `.env` مخزن `sorush` را با `.env` پوشهٔ اجرای `agent_loop` عوض کردم؛
+آن فایل `TELEGRAM_BOT_TOKEN` داشت ولی `GH_TOKEN` نداشت.
+
+**رفع:** `GH_TOKEN` دوباره به `.env` اضافه شد (chmod 600) و `git check-ignore` تأیید کرد
+که `.env` ردیابی نمی‌شود.
+
+**قاعده:** `.env` را هرگز با `cp` از جای دیگر بازنویسی نکن. اگر لازم شد، **merge** کن:
+
+    grep -q '^GH_TOKEN=' .env || printf '\nGH_TOKEN=<token>\n' >> .env
+    chmod 600 .env && git check-ignore -v .env
+
