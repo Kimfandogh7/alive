@@ -1,0 +1,23 @@
+# دیده‌بان بیرونی — GitHub Actions
+# چرا: warden.py داخل سندباکس است و اگر سندباکس بخوابد، آن هم می‌خوابد.
+# این ورک‌فلو از بیرون نگاه می‌کند: state/*.json چه می‌گوید و چقدر کهنه است.
+#
+# نصب: این فایل را به .github/workflows/watch.yml کپی کن و دو Secret بساز:
+#   TELEGRAM_BOT_TOKEN · OWNER_CHAT_ID
+name: watch-bodies
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"     # هر ۱۰ دقیقه
+  workflow_dispatch:
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: بررسی تازگی و بودجه
+        env:
+          TG: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.OWNER_CHAT_ID }}
+        run: python3 deploy/watch_check.py

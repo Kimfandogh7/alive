@@ -1,0 +1,40 @@
+# بدن‌ها روی سرور خودت — تا ناظر بیرونی واقعاً بتواند ری‌استارت کند.
+# چرا: تا وقتی بدن‌ها داخل سندباکس ارنا هستند، هیچ ناظر بیرونی نمی‌تواند آن‌ها را روشن کند.
+#
+# استفاده:
+#   cp .env.example .env      # TELEGRAM_BOT_TOKEN و AGENT_NAME را پر کن
+#   docker compose -f deploy/docker-compose.yml up -d
+services:
+  clock:
+    image: python:3.12-slim
+    working_dir: /app
+    volumes: ["../:/app"]
+    env_file: ["../.env"]
+    command: python -u clock.py
+    restart: unless-stopped
+
+  bridge:
+    image: python:3.12-slim
+    working_dir: /app
+    volumes: ["../:/app"]
+    env_file: ["../.env"]
+    environment: { SOURCE: telegram }
+    command: python -u bridge.py
+    restart: unless-stopped
+    depends_on: [clock]
+
+  presence:
+    image: python:3.12-slim
+    working_dir: /app
+    volumes: ["../:/app"]
+    env_file: ["../.env"]
+    command: python -u presence.py --loop 120
+    restart: unless-stopped
+
+  warden:
+    image: python:3.12-slim
+    working_dir: /app
+    volumes: ["../:/app"]
+    env_file: ["../.env"]
+    command: python -u warden.py --every 60 --heal
+    restart: unless-stopped
