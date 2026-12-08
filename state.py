@@ -87,6 +87,7 @@ def collect():
         "left_min": round(float(clock.get("budget_left_min", 0)), 1),
         "heartbeat_utc": hb.get("now", ""),
         "last_error": (load(RUN / "warden_state.json", {}) or {}).get("last_error", ""),
+        "last_repair": (load(RUN / "warden_state.json", {}) or {}).get("last_repair", ""),
         "message_id": pres.get("message_id"),
         "offset": load(RUN / "bridge_offset.json", {}).get("offset") if (RUN / "bridge_offset.json").exists() else None,
         "turns": n_turns,

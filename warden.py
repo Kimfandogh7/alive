@@ -120,8 +120,10 @@ def repair(kind, why):
     log(f"repair {kind}: {why}")
     stamp = now().isoformat(timespec="seconds")
     st = load(STATE, {}) or {}
-    st["last_error"] = f"{stamp} · {why}"
-    st["last_repair"] = stamp
+    # تعمیر ≠ خطا: هر کدام فیلد خودش را دارد تا ناظر خطای واقعی را خطا نبیند
+    st.setdefault("last_error", "")
+    st["last_repair"] = f"{stamp} · {why}"
+    st["last_repair_at"] = stamp
     STATE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
 
     if kind in ("clock.py", "bridge.py", "dashboard.py", "alerts.py"):
