@@ -64,11 +64,16 @@ def main():
             key = str(secs)
             if left <= secs and key not in sent:
                 txt = format_alert(c, label)
-                subprocess.run([sys.executable, os.path.join(BASE, "send.py"),
-                                "--to", str(chat), "--text", txt], check=False)
-                sent[key] = c["now_utc"]
-                save_state(sent)
-                print(f"[alerts] هشدار {label} دقیقه فرستاده شد", flush=True)
+                # الگوی «اول صدا زدن، بعد نوشتن»: فقط اگر ارسال موفق بود علامت بزن.
+                # وگرنه یک EOF گذرای تلگرام هشدار را برای همیشه «فرستاده‌شده» می‌کند و دیگر تکرار نمی‌شود.
+                rc = subprocess.run([sys.executable, os.path.join(BASE, "send.py"),
+                                     "--to", str(chat), "--text", txt], check=False).returncode
+                if rc == 0:
+                    sent[key] = c["now_utc"]
+                    save_state(sent)
+                    print(f"[alerts] هشدار {label} دقیقه فرستاده شد", flush=True)
+                else:
+                    print(f"[alerts] هشدار {label} دقیقه فرستاده نشد (rc={rc}) — تلاش دوباره", flush=True)
         if c.get("budget_done"):
             print("[alerts] بودجه تمام شد — خروج", flush=True); return 0
         time.sleep(5)
