@@ -23,11 +23,15 @@ SUP_PID="$RUN/supervisor.pid"
 
 export SOURCE="${SOURCE:-telegram}"   # پل باید با منبع درست بالا بیاید (نکتهٔ پاسبان)
 
-alive() {  # alive <script.py>
+alive() {  # alive <script.py> — مسیر کامل یا نسبی، هر دو
   local py="$1"
   for d in /proc/[0-9]*; do
     [ -r "$d/cmdline" ] || continue
-    if tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q "python3.* $py"; then return 0; fi
+    local cmd
+    cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
+    case "$cmd" in
+      *"python3"*"$py"*) return 0 ;;   # فقط اگر واقعاً پایتون اجرا کرده باشد
+    esac
   done
   return 1
 }
