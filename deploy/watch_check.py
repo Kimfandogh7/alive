@@ -8,6 +8,7 @@
 import glob
 import json
 import os
+import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -15,6 +16,17 @@ from datetime import datetime, timezone
 
 STALE_MIN = 15        # heartbeat قدیمی‌تر از این = مشکوک
 LOW_BUDGET_MIN = 10
+
+
+def repo_head():
+    """نسخهٔ مخزنی که این دیده‌بان روی آن است (در Actions = origin/main)."""
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"], stderr=subprocess.DEVNULL,
+            text=True, timeout=10,
+        ).strip()
+    except Exception:
+        return ""
 
 
 def send(text):
@@ -35,6 +47,7 @@ def main():
         print("state/*.json نیست — هنوز ایجنتی --write نزده")
         return 0
 
+    head = repo_head()
     alerts = []
     for f in files:
         try:
@@ -57,6 +70,13 @@ def main():
             alerts.append(f"⏳ {name}: {left:.0f} دقیقه بودجه مانده")
         if d.get("status") == "offline":
             alerts.append(f"⚫ {name}: خودش را آفلاین ثبت کرده")
+        # «پروسهٔ کهن» از بیرون: بدن نسخهٔ قدیمی‌تری از مخزن را اجرا می‌کند
+        body_head = d.get("git_head") or ""
+        if head and body_head and body_head != head:
+            alerts.append(
+                f"♻️ {name}: کدش {body_head} است ولی مخزن {head} — پروسهٔ کهن"
+                " (ری‌استارت کن تا کد تازه بگیرد)"
+            )
 
     if alerts:
         send("🔔 دیده‌بان بیرونی\n" + "\n".join(alerts))

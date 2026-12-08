@@ -21,6 +21,7 @@
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -69,6 +70,17 @@ def proc_alive(script):
     return False
 
 
+def git_head():
+    """کدام نسخهٔ مخزن این بدن اجرا می‌کند — برای دیده‌بان بیرونی (تشخیص «پروسهٔ کهن»)."""
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(BASE), "rev-parse", "--short", "HEAD"],
+            stderr=subprocess.DEVNULL, text=True, timeout=5,
+        ).strip()
+    except Exception:
+        return ""
+
+
 def collect():
     clock = load(RUN / "clock.json", {}) or {}
     session = load(RUN / "session.json", {}) or {}
@@ -91,6 +103,7 @@ def collect():
         "message_id": pres.get("message_id"),
         "offset": load(RUN / "bridge_offset.json", {}).get("offset") if (RUN / "bridge_offset.json").exists() else None,
         "turns": n_turns,
+        "git_head": git_head(),
         "updated_utc": now().isoformat(timespec="seconds"),
     }
 
