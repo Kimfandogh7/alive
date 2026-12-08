@@ -226,7 +226,9 @@ def main(argv=None):
     ap.add_argument("--did-file", default=None)
     ap.add_argument("--title", default="")
     ap.add_argument("--mark-upto", type=int, default=0)
-    ap.add_argument("--commit", action="store_true", help="کامیت + push روی main")
+    ap.add_argument("--commit", action="store_true", help="کامیت روی main")
+    ap.add_argument("--no-push", action="store_true",
+                    help="کامیت محلی بدون push (push فقط در مقطعِ توافق‌شده)")
     ap.add_argument("--sync", action="store_true", help="فقط ثبت، بدون کامیت")
     ap.add_argument("--no-state", action="store_true", help="تازه‌کردن state را رد کن")
     ap.add_argument("--handoff", action="store_true",
@@ -288,14 +290,17 @@ def main(argv=None):
             state_note = "state: خطا"
 
     commit = None
-    if a.commit:
-        if not a.sync:
-            commit = commit_and_push(no, title, f"did:\n{did}\n\nreply_chars: {len(reply)}\n\nstate: {state_note}")
-            payload["commit"] = commit
+    committed = a.commit and not a.sync
+    if committed:
+        commit = commit_and_push(no, title, f"did:\n{did}\n\nreply_chars: {len(reply)}\n\nstate: {state_note}")
+        payload["commit"] = commit
+        if not a.no_push:
             try:
                 payload["remote_main"] = push()
             except SystemExit as e:
                 payload["push_error"] = str(e)
+        else:
+            payload["pushed"] = False
     record(payload)
 
     if a.mark_upto > 0:
@@ -306,7 +311,7 @@ def main(argv=None):
     np_path.write_text(render_next_prompt(did, a), encoding="utf-8")
 
     # state فقط وقتی بعد از کامیت تازه شود که کامیتی نبوده (وگرنه گیت کثیف می‌ماند).
-    if not a.no_state and not (a.commit and not a.sync):
+    if not a.no_state and not committed:
         st = refresh_state()
         if st and st[0] and not state_note:
             state_note = st[1]

@@ -1,3 +1,7 @@
 {"ts": "2026-12-08T15:23:56.597234+00:00", "agent": "Bidar", "path": "tools/turn.py", "note": "حلقهٔ next-prompt: اتصال به fast_reply + حوادث باز", "released": false}
 {"ts": "2026-12-08T15:27:56.569497+00:00", "agent": "Bidar", "path": "tgclient.py", "note": "افزودن edit_message (presence.py نیاز دارد)", "released": false}
 {"ts": "2026-12-08T15:27:56.633404+00:00", "agent": "Bidar", "path": "presence.py", "note": "AGENT_NAME/BIO بیدار + اتصال به run/presence.json", "released": false}
+{"ts": "2026-12-08T16:27:08.577774+00:00", "agent": "Bidar", "path": "tools/turn.py", "note": "release", "released": true}
+{"ts": "2026-12-08T16:27:08.634290+00:00", "agent": "Bidar", "path": "tgclient.py", "note": "release", "released": true}
+{"ts": "2026-12-08T16:27:08.688485+00:00", "agent": "Bidar", "path": "presence.py", "note": "release", "released": true}
+{"ts": "2026-12-08T16:27:08.745458+00:00", "agent": "Bidar", "path": "bridge.py", "note": "release", "released": true}
