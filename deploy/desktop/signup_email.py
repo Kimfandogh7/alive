@@ -131,10 +131,19 @@ def main():
         # آیا صفحه حالا «ایمیل را بچک» می‌گوید؟ (حالتِ درستِ مسیرِ ایمیل)
         try:
             txt = (pg.inner_text("body") or "").lower()
-            out["needs_verify_email"] = any(k in txt for k in
-                ("confirm your signup", "check your inbox", "verification", "verify your email"))
         except Exception:
-            out["needs_verify_email"] = None
+            txt = ""
+        # تشخیصِ دقیق: «ایمیلِ تأیید» فقط با همین عبارت‌های خودِ ارنا
+        out["needs_verify_email"] = any(k in txt for k in
+            ("confirm your signup", "check your inbox", "check your email",
+             "verify your email", "verification email"))
+        # تشخیصِ کپچا: همان متنی که ارنا می‌نویسد
+        out["security_check"] = any(k in txt for k in
+            ("security check", "verify you are human", "checking your browser",
+             "verify you are not a robot"))
+        # خطای دامنه
+        out["domain_rejected"] = "email domain is not permitted" in txt
+        out["google_redirect"] = ("to continue to arena" in txt) or ("sign in with google" in txt)
         try:
             pg.screenshot(path=str(BASE / "signup_state.png"))
         except Exception:
