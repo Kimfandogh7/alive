@@ -203,10 +203,19 @@ def main(argv=None):
                 "message_id": msg.get("message_id"),
                 "chat_id": chat_id,
                 "from": (msg.get("from") or {}).get("username") or "?",
+                "from_bot": bool((msg.get("from") or {}).get("is_bot")),
                 "text": text,
             }
             with open(inbox_path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+            # بی‌درنگ «دیدم» را نشان بده: تأخیر مغز را از چشم کاربر پنهان می‌کند
+            if reply_expected and msg.get("message_id"):
+                try:
+                    client.set_message_reaction(chat_id, msg["message_id"], "👀")
+                    print(f"[bridge] 👀 فوری روی {msg['message_id']}", flush=True)
+                except Exception as e:
+                    print(f"[bridge] ری‌اکشن فوری نشد: {e}", flush=True)
             count += 1
             tag = "" if reply_expected else " [فقط‌خواندنی]"
             print(f"[bridge] ← {chat_id}{tag}: {text[:80]}", flush=True)
