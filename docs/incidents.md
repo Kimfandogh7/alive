@@ -317,3 +317,30 @@ only for automated testing») و اینکه مسیر پروسهٔ زنده، pla
 
 **درس:** سه حالت ویجت (خالی / چرخان / چک‌باکس‌دار) به‌ترتیبِ رخدادند و علاجِ هر سه، رفرشِ صفحه بود؛
 تا وقتی چک‌باکس نیامده، کلیک کردن فایده ندارد. زمان هم مهم است: تأیید ~۶۰ ثانیه طول می‌کشد، نه ۵ ثانیه.
+
+
+## حادثهٔ ۱۷ — چالش، Turnstile نیست؛ reCAPTCHA Enterpriseِ گوگل است (۱۹:۵۲ UTC، ۴۷۰ بیدار)
+
+**یافتهٔ اندازه‌گیری‌شده (سندباکس بیدار):** در مودال «Security Verification» ایفریمِ چالش
+`https://www.google.com/recaptcha/enterprise/anchor?ar=1&k=6LeTGMcsAAAA…` است — یعنی
+**reCAPTCHA Enterpriseِ گوگل**، نه Turnstileِ کلادفلر. متنِ «Protected by Cloudflare» در صفحه هست،
+ولی خودِ آزمون گوگل است.
+
+**اثر:** تحلیل‌های دربارهٔ «توکنِ ۳۰۰ثانیه‌ای / siteverify / کلید تستِ Turnstile» به این صفحه نمی‌خورد
+(آن‌ها برای لایهٔ «Protected by Cloudflare» صادق‌اند، ولی تصمیمِ آزمونِ داخلی گوگل است).
+پس حادثهٔ ۱۶ (کلیکِ موفق) یک کلیکِ reCAPTCHA Enterprise بود.
+
+**رفتار صفحه (زمان‌سنجی‌شده):** بعد از Log in، مودال ۱۵ تا ۴۰ ثانیه در حالت «Loading form…» می‌ماند؛
+بعد فرم کامل می‌آید: «Continue with Google» · «OR» · «Continue with email» + چک‌باکسِ «Yes, keep me posted».
+در برخی اجراها فرم در حالت «Protected by Cloudflare» خالی می‌ماند — همان متناوبی.
+
+## حادثهٔ ۱۸ — دامنهٔ `atomicmail.io` توسط ارنا رد می‌شود (۱۹:۵۵ UTC، ۴۷۰ بیدار)
+
+**اجرای کاملِ ثبت‌نام در سندباکس بیدار:** فرم لود شد (۱۵ ثانیه) → `meow7meow@atomicmail.io` پر شد →
+«Continue with email» زده شد → پاسخ ارنا:
+**«This email domain is not permitted. Continue with Google or another provider.»**
+
+**یعنی:** دلیلِ نرسیدنِ ایمیلِ تأیید (۴۶۰ مالک)، کپچا نیست؛ دامنه در لیستِ ردشده است.
+راه‌حل: ایمیلِ دامنهٔ مجاز (gmail/outlook و…) یا «Continue with Google» (پسورد را خودِ مالک می‌زند).
+
+**درس:** پیش از چرخشِ مجدد روی کپچا، خطای خودِ فرم را بخوان — اینجا یک خطای ساده مسیر را روشن کرد.
