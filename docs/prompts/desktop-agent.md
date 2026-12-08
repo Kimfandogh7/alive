@@ -36,6 +36,19 @@
   sudo chown desk:desk /home/desk/.vnc/passwd && sudo chmod 600 /home/desk/.vnc/passwd
   sudo -iu desk bash -c 'mkdir -p ~/.vnc && printf "#!/bin/sh\nunset SESSION_MANAGER\nunset DBUS_SESSION_BUS_ADDRESS\nexec startxfce4\n" > ~/.vnc/xstartup && chmod +x ~/.vnc/xstartup'
 
+مرحله ۲٫۵ — اگر می‌خواهی از ابزار آماده استفاده کنی (به‌جای دست‌ساختن)
+| ابزار | رایگان؟ | امنیت | مناسبِ ما |
+|---|---|---|---|
+| RustDesk (self-host) | ✅ کامل، حتی سرور رلهٔ خودت | رمزنگاری سرتاسری، کد دسترسی یک‌بارمصرف | بهترین گزینهٔ دسکتاپ کامل |
+| Apache Guacamole | ✅ | فقط مرورگر، TLS، 2FA | وقتی مالک نمی‌خواهد نرم‌افزار نصب کند |
+| MeshCentral | ✅ | TLS + 2FA، مدیریت چند دستگاه | اگر چند ماشین داشته باشیم |
+| Tailscale + noVNC | ✅ تا ۳ کاربر | هیچ پورتی روی اینترنت باز نمی‌شود (WireGuard) | امن‌ترین و ساده‌ترین برای یک نفر |
+| Chrome Remote Desktop | ✅ | گوگل، ساده | صفرِ پیکربندی، ولی وابسته به حساب گوگل |
+| xrdp + Windows RDP | ✅ | نیاز به TLS و پسورد قوی | فقط داخل شبکهٔ خصوصی |
+
+پیشنهاد من برای این پروژه: **Tailscale + noVNC** — چون هیچ پورتی عمومی نمی‌شود و IP سندباکس هم لازم نیست.
+اگر مالک دسکتاپ کامل با فایل‌ترنسفر می‌خواهد: **RustDesk سرور خودمان**.
+
 مرحله ۳ — سرویس systemd (تا با ری‌استارت سرور هم بالا بیاید)
   فایل: /etc/systemd/system/vncdesk.service
   [Unit]
