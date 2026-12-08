@@ -21,6 +21,8 @@ RUN="run"
 mkdir -p "$RUN"
 SUP_PID="$RUN/supervisor.pid"
 
+export SOURCE="${SOURCE:-telegram}"   # پل باید با منبع درست بالا بیاید (نکتهٔ پاسبان)
+
 alive() {  # alive <script.py>
   local py="$1"
   for d in /proc/[0-9]*; do

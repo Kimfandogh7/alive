@@ -80,7 +80,7 @@ def notify(text, key, quiet=False):
             if not token:
                 for line in (BASE / ".env").read_text(encoding="utf-8").splitlines():
                     if line.startswith("TELEGRAM_BOT_TOKEN="):
-                        token = line.split("=", 1)[1].strip()
+                        token = line.split("=", 1)[1].strip().strip("\"' ")
                         break
             TelegramClient(token).send_message(OWNER, text)
             log(f"notify {key}: {text[:60]}")
@@ -97,9 +97,12 @@ def check_budget(problems, heal):
         problems.append(("clock.json نیست", "ساعت بالا نیست"))
         return
     left = float(clock.get("budget_left_min", 0))
-    for step in BUDGET_STEPS:
+    # باگ واقعی (ریویو پاسبان): آستانه‌ها باید از تنگ‌ترین شروع شوند،
+    # وگرنه با break روی ۱۰، هشدارهای ۵ و ۲ هرگز فعال نمی‌شدند.
+    for step in sorted(BUDGET_STEPS):
         if left <= step:
-            problems.append((f"budget<{step}", f"⏳ بودجه: {left:.1f} دقیقه مانده — کمتر از {step}"))
+            problems.append((f"budget<{step}",
+                             f"⏳ بودجه: {left:.1f} دقیقه مانده — کمتر از {step}"))
             break
     if left <= 0:
         problems.append(("budget-end", "⛔ بودجه تمام شد — حلقه باید بسته شود"))
@@ -123,9 +126,12 @@ def check_card(problems, heal):
     pres = load(RUN / "presence.json")
     if not pres or not pres.get("message_id"):
         return  # اختیاری
-    a = age_s(RUN / "presence.log")
+    # mtime خودِ state به‌روزترین نشانه است (لاگ ممکن است نباشد یا بافر شود)
+    a = age_s(RUN / "presence.json")
     if a and a > 300:
         problems.append(("stale-card", f"🖼 کارت چنل {a/60:.0f} دقیقه تازه نشده"))
+    if not any("presence.py" in _cmd(p) for p in os.listdir("/proc") if p.isdigit()):
+        problems.append(("no-presence", "🖼 حلقهٔ presence.py اجرا نمی‌شود"))
 
 
 def check_claims(problems, heal):
@@ -162,7 +168,8 @@ def check_processes(problems, heal):
             if heal:
                 sup = BASE / "supervise_agent.sh"
                 if sup.exists():
-                    subprocess.Popen(["bash", str(sup)], start_new_session=True,
+                    env = {**os.environ, "SOURCE": os.environ.get("SOURCE", "telegram")}
+                    subprocess.Popen(["bash", str(sup)], start_new_session=True, env=env,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     log(f"heal: supervise_agent.sh بالا آمد (برای {script})")
 
