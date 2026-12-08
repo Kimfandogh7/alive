@@ -39,7 +39,8 @@ alive() {  # alive <script.py> — مسیر کامل یا نسبی، هر دو
 start() {  # start <script.py>
   local py="$1"
   shift
-  nohup python3 -u "$py" "$@" > "$RUN/${py%.py}.log" 2>&1 &
+  # WORKDIR صریح: clock/bridge/presence… آن را می‌خوانند. بدون این، heartbeat جای اشتباه می‌رود
+  WORKDIR="$RUN" nohup python3 -u "$py" "$@" > "$RUN/${py%.py}.log" 2>&1 &
   echo "[sup] $(date -u +%H:%M:%S) شروع $py pid=$!"
 }
 
