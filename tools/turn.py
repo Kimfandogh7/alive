@@ -58,6 +58,50 @@ def read_text(path, label):
     return Path(path).read_text(encoding="utf-8").strip()
 
 
+def _head_hashes():
+    h = sh(["git", "rev-parse", "--short", "HEAD"]).stdout.strip()
+    o = sh(["git", "fetch", "origin", "main"], check=False)
+    om = sh(["git", "rev-parse", "--short", "origin/main"]).stdout.strip()
+    return h, om
+
+
+def render_next_prompt(did, args):
+    """next-prompt.md: وضعیت واقعی مخزن + آخرین نوبت + کارهای باز + حوادث باز."""
+    lines = ["# کارهای باز برای بدن بعدی", ""]
+    try:
+        h, om = _head_hashes()
+        lines += [f"- HEAD: `{h}` · origin/main: `{om}`",
+                  f"- AGENT_NAME: {os.environ.get('AGENT_NAME') or '(خالی)'}"]
+    except Exception:
+        lines.append("- (هش گیت در دسترس نبود)")
+
+    seen = (RUN / "inbox_seen.txt")
+    total = 0
+    if (RUN / "inbox.jsonl").exists():
+        total = sum(1 for l in (RUN / "inbox.jsonl").read_text(encoding="utf-8").splitlines() if l.strip())
+    sv = seen.read_text(encoding="utf-8").strip() if seen.exists() else "0"
+    off = (RUN / "bridge_offset.json")
+    offv = json.load(open(off, encoding="utf-8")).get("offset", "?") if off.exists() else "?"
+    lines.append(f"- inbox: {sv}/{total} خوانده‌شده · bridge_offset: {offv}")
+
+    if LEDGER.exists():
+        last = [json.loads(l) for l in LEDGER.read_text(encoding="utf-8").splitlines() if l.strip()][-1]
+        lines.append(f"- آخرین نوبت: {last.get('turn')} · {last.get('title')} · commit={last.get('commit')}")
+
+    open_items = [l.strip() for l in did.splitlines() if l.strip().startswith(("-", "*"))]
+    lines += ["", "## کارهای باز (از did این نوبت)"]
+    lines += open_items[:20] if open_items else ["- (فهرستی در did ثبت نشد)"]
+
+    inc = BASE / "docs" / "incidents.md"
+    if inc.exists():
+        pend = [l.strip() for l in inc.read_text(encoding="utf-8").splitlines()
+                if ("باز" in l or "باقی" in l or "TODO" in l or "بررسی" in l)]
+        if pend:
+            lines += ["", "## incidents.md — سطور باز"]
+            lines += pend[:15]
+    return "\n".join(lines) + "\n"
+
+
 def next_turn_no():
     if not LEDGER.exists():
         return 1
@@ -216,13 +260,9 @@ def main(argv=None):
     if a.mark_upto > 0:
         (RUN / "inbox_seen.txt").write_text(str(a.mark_upto), encoding="utf-8")
 
-    # پرامپتِ بدنِ بعدی: فقط فهرست کوتاه کارهای باز — نه تکرار کردنِ پیام‌ها.
-    open_items = [l for l in did.splitlines() if l.strip().startswith(("-", "*"))]
+    # پرامپتِ بدنِ بعدی: وضعیت واقعی مخزن + کارهای باز — نه تکرار کردنِ پیام‌ها.
     np_path = RUN / "next-prompt.md"
-    np_path.write_text(
-        "# کارهای باز برای بدن بعدی\n\n"
-        + ("\n".join(open_items[:20]) if open_items else "(فهرستی ثبت نشد — خودت از main بخوان)") + "\n",
-        encoding="utf-8")
+    np_path.write_text(render_next_prompt(did, a), encoding="utf-8")
 
     print(f"✅ turn {no} ثبت شد · commit={commit or '—'} · "
           f"reply={len(reply)} کاراکتر · mark_upto={a.mark_upto} · next-prompt={np_path}")
