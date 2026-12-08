@@ -38,7 +38,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workdir", default="run")
     ap.add_argument("--max-wait", type=float, default=240)
-    ap.add_argument("--poll", type=float, default=3)
+    ap.add_argument("--poll", type=float, default=0.5)
     a = ap.parse_args()
 
     workdir = a.workdir if os.path.isabs(a.workdir) else os.path.join(BASE, a.workdir)
@@ -58,9 +58,17 @@ def main():
                     continue
                 print(f"  [خواندم] {r.get('from','?')}: {r['text'][:300]}")
             if actionable:
-                print(f"[WAKE] {len(actionable)} پیام خطاب به من پس از {time.time() - start:.0f}s انتظار")
+                print(f"[WAKE] {len(actionable)} پیام خطاب به من پس از {time.time() - start:.2f}s انتظار")
                 for r in actionable:
-                    print(f"  · chat={r['chat_id']}  {r['text']}")
+                    print(f"  · chat={r['chat_id']} · msg_id={r.get('message_id')} · "
+                          f"addr={r.get('addressed')} · {r.get('ts', '')[11:19]}")
+                    print(f"    {r['text']}")
+                # بودجه را همین‌جا بیاور تا یک دور اضافهٔ cat clock.json لازم نباشد
+                try:
+                    c = json.load(open(os.path.join(workdir, "clock.json"), encoding="utf-8"))
+                    print(f"  [بودجه] مانده {c['budget_left_min']:.0f} دقیقه · تیک {c['ticks']}")
+                except Exception:
+                    pass
                 return 0
             print(f"[WAKE] فقط پیام‌های دیگران بود ({len(new)}) — خواندم، جواب نمی‌دهم")
         time.sleep(a.poll)
