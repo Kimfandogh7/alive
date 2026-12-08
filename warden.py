@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""warden.py — ناظر همیشه‌بیدار: می‌بیند، خبر می‌دهد، پروسهٔ مرده را بالا می‌آورد.
+
+ناظر لازم نیست فکر کند؛ لازم است نگذارد چیزی بی‌خبر بمیرد.
+
+چه چیزهایی را می‌سنجد (هر ۳۰ ثانیه):
+  ۱) بودجه: ۱۰ / ۵ / ۲ دقیقه — همان قانون مالک
+  ۲) heartbeat پل: اگر از ۹۰ ثانیه کهنه‌تر شد → هشدار (+ بالا آوردن با --heal)
+  ۳) کارت چنل: اگر بیش از ۵ دقیقه ویرایش نشده → هشدار
+  ۴) ادعای کهنه: ادعای claim.py که >۳۰ دقیقه باز مانده
+  ۵) اتمام بودجه: پیام پایانی یک‌بار
+
+کاربرد:
+    python3 warden.py --check                    # یک بار بررسی (برای تست)
+    python3 warden.py --every 30                 # حلقهٔ دائمی
+    python3 warden.py --every 30 --heal          # + بالا آوردن پروسهٔ مرده
+    python3 warden.py --check --quiet            # فقط ایرادها
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+RUN = Path(os.environ.get("ALIVE_RUN") or (BASE / "run"))
+STATE = RUN / "warden_state.json"
+LOG = RUN / "warden.log"
+
+OWNER = os.environ.get("OWNER_CHAT_ID", "6130888466")
+REPEAT_AFTER = 600          # یک هشدار تکراری زودتر از ۱۰ دقیقه دوباره فرستاده نشود
+BUDGET_STEPS = (10, 5, 2)
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def load(p, default=None):
+    try:
+        return json.loads(Path(p).read_text(encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def age_s(path):
+    p = Path(path)
+    if not p.exists():
+        return None
+    return (time.time() - p.stat().st_mtime)
+
+
+def log(line):
+    RUN.mkdir(parents=True, exist_ok=True)
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(f"{now().isoformat(timespec='seconds')} {line}\n")
+
+
+def notify(text, key, quiet=False):
+    """پیام به مالک، با ضدتکرار بر اساس کلید."""
+    st = load(STATE, {}) or {}
+    sent = st.get("sent", {})
+    last = sent.get(key, 0)
+    if time.time() - last < REPEAT_AFTER:
+        log(f"skip(anti-repeat) {key}")
+        return False
+    st["sent"] = sent
+    st["sent"][key] = time.time()
+    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    if not quiet:
+        try:
+            sys.path.insert(0, str(BASE))
+            from tgclient import TelegramClient  # noqa
+            token = os.environ.get("TELEGRAM_BOT_TOKEN")
+            if not token:
+                for line in (BASE / ".env").read_text(encoding="utf-8").splitlines():
+                    if line.startswith("TELEGRAM_BOT_TOKEN="):
+                        token = line.split("=", 1)[1].strip()
+                        break
+            TelegramClient(token).send_message(OWNER, text)
+            log(f"notify {key}: {text[:60]}")
+        except Exception as e:
+            log(f"notify FAILED {key}: {e}")
+    else:
+        log(f"(quiet) {text[:80]}")
+    return True
+
+
+def check_budget(problems, heal):
+    clock = load(RUN / "clock.json")
+    if not clock:
+        problems.append(("clock.json نیست", "ساعت بالا نیست"))
+        return
+    left = float(clock.get("budget_left_min", 0))
+    for step in BUDGET_STEPS:
+        if left <= step:
+            problems.append((f"budget<{step}", f"⏳ بودجه: {left:.1f} دقیقه مانده — کمتر از {step}"))
+            break
+    if left <= 0:
+        problems.append(("budget-end", "⛔ بودجه تمام شد — حلقه باید بسته شود"))
+
+
+def check_heartbeat(problems, heal):
+    hb = load(RUN / "bridge_heartbeat.json")
+    if not hb:
+        problems.append(("no-heartbeat", "🫀 heartbeat پل نیست — پل بالا نیست"))
+        return
+    try:
+        ts = datetime.fromisoformat(hb["now"])
+        age = (now() - ts).total_seconds()
+    except Exception:
+        age = None
+    if age is not None and age > 90:
+        problems.append(("stale-heartbeat", f"🫀 heartbeat {age:.0f} ثانیه کهنه است (پل گیر کرده)"))
+
+
+def check_card(problems, heal):
+    pres = load(RUN / "presence.json")
+    if not pres or not pres.get("message_id"):
+        return  # اختیاری
+    a = age_s(RUN / "presence.log")
+    if a and a > 300:
+        problems.append(("stale-card", f"🖼 کارت چنل {a/60:.0f} دقیقه تازه نشده"))
+
+
+def check_claims(problems, heal):
+    f = BASE / "docs" / "claims.jsonl"
+    if not f.exists():
+        return
+    cutoff = now().timestamp() - 30 * 60
+    latest = {}
+    for line in f.read_text(encoding="utf-8").splitlines():
+        try:
+            r = json.loads(line)
+        except Exception:
+            continue
+        latest[(r.get("agent"), r.get("path"))] = r
+    stale = [r for r in latest.values()
+             if not r.get("released") and now().timestamp() - _ts(r.get("ts")) > 1800]
+    for r in stale:
+        problems.append((f"stale-claim:{r.get('path')}",
+                         f"🔒 ادعای کهنه: {r.get('agent')} روی {r.get('path')} (>۳۰ دقیقه)"))
+
+
+def _ts(s):
+    try:
+        return datetime.fromisoformat(s).timestamp()
+    except Exception:
+        return 0
+
+
+def check_processes(problems, heal):
+    for script in ("clock.py", "bridge.py"):
+        alive = any(script in _cmd(p) for p in os.listdir("/proc") if p.isdigit())
+        if not alive:
+            problems.append((f"dead-{script}", f"💀 {script} مرده است"))
+            if heal:
+                sup = BASE / "supervise_agent.sh"
+                if sup.exists():
+                    subprocess.Popen(["bash", str(sup)], start_new_session=True,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    log(f"heal: supervise_agent.sh بالا آمد (برای {script})")
+
+
+def _cmd(pid):
+    try:
+        return open(f"/proc/{pid}/cmdline", "rb").read().decode("utf-8", "ignore")
+    except Exception:
+        return ""
+
+
+def run_once(quiet=False, heal=False):
+    problems = []
+    check_budget(problems, heal)
+    check_heartbeat(problems, heal)
+    check_card(problems, heal)
+    check_claims(problems, heal)
+    check_processes(problems, heal)
+
+    if not quiet:
+        clock = load(RUN / "clock.json", {}) or {}
+        print(f"warden — {now().strftime('%H:%M:%S')} UTC · بودجه {clock.get('budget_left_min', '?')}")
+
+    for key, text in problems:
+        notify(f"🔔 {text}", key, quiet=quiet)
+        print(f"  ⚠️ {text}")
+
+    if not problems and not quiet:
+        print("  ✅ همه‌چیز سالم")
+    return len(problems)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="ناظر همیشه‌بیدار")
+    ap.add_argument("--check", action="store_true", help="یک بار بررسی")
+    ap.add_argument("--every", type=int, default=0, help="هر چند ثانیه (۰=یک‌بار)")
+    ap.add_argument("--heal", action="store_true", help="پروسهٔ مرده را بالا بیاور")
+    ap.add_argument("--quiet", action="store_true")
+    a = ap.parse_args()
+
+    if a.every:
+        while True:
+            try:
+                run_once(quiet=a.quiet, heal=a.heal)
+            except Exception as e:
+                log(f"loop error: {e}")
+            time.sleep(max(10, a.every))
+    return 0 if run_once(quiet=a.quiet, heal=a.heal) >= 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
