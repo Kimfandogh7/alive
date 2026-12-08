@@ -17,7 +17,12 @@ from pathlib import Path
 RUN = Path(os.environ.get("DESKTOP_RUN", "/home/user/run_desktop"))
 RUN.mkdir(parents=True, exist_ok=True)
 URLFILE = RUN / "tunnel_url.txt"
-CHROME = "/home/user/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome"
+# اول کروم رسمی گوگل (سیگنال‌های طبیعی‌تر برای کلادفلر)، بعد نسخهٔ playwright
+CHROME_CANDIDATES = [
+    "/home/user/chrome/opt/google/chrome/chrome",
+    "/home/user/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome",
+]
+CHROME = next((c for c in CHROME_CANDIDATES if Path(c).exists()), CHROME_CANDIDATES[-1])
 PORT = os.environ.get("DESKTOP_PORT", "6080")
 VNC_PORT = "5900"
 PASS = os.environ.get("VNC_PASS", "Sorush4Desk")
@@ -67,12 +72,12 @@ def ensure_websockify():
 
 
 def ensure_chrome():
-    if pgrep("chrome-linux64/chrome"):
+    if pgrep("chrome-linux64/chrome") or pgrep("opt/google/chrome/chrome"):
         return
     if not Path(CHROME).exists():
         log("Chromium نصب نیست — `python3 -m playwright install chromium` لازم است")
         return
-    log("مرورگر مرده — بالا می‌آورم")
+    log(f"مرورگر مرده — بالا می‌آورم ({CHROME})")
     subprocess.Popen(
         f"setsid nohup env DISPLAY=:99 {CHROME} --no-sandbox --disable-gpu --disable-dev-shm-usage "
         f"--window-position=0,0 --window-size=1280,860 --no-first-run --no-default-browser-check "
