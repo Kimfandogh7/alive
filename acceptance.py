@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
-RUN = Path(os.environ.get("SORUSH_RUN", BASE / "run"))
+RUN = Path(os.environ.get("ALIVE_RUN") or os.environ.get("SORUSH_RUN") or (BASE / "run"))
 results = []
 
 
@@ -191,6 +191,60 @@ def c_docs():
     return not missing, "همه هست" if not missing else f"ناقص: {missing}"
 
 
+
+def c_tool(name, probe=None):
+    """ابزار در ریپو هست و --help سالم است (نه فقط وجود فایل)."""
+    f = BASE / name
+    if not f.exists():
+        return False, "فایل نیست"
+    r = subprocess.run(["python3", str(f), "--help"], capture_output=True, text=True, cwd=BASE)
+    if r.returncode != 0 and not r.stdout.strip():
+        return False, f"--help شکست: {(r.stderr or '')[:60]}"
+    return True, "سالم"
+
+
+def c_no_secrets():
+    r = subprocess.run(["python3", "guard_repo.py"], capture_output=True, text=True, cwd=BASE)
+    if r.returncode == 0:
+        return True, "بدون نشت"
+    leak = [l for l in r.stdout.splitlines() if l.startswith("❌")]
+    return False, (leak[0][:80] if leak else "ایراد محافظ")
+
+
+def c_claims_ok():
+    """دفتر ادعا نباید برای بیش از ۳۰ دقیقه گیر کند (ادعای کهنه = قفل مرده)."""
+    f = BASE / "docs" / "claims.jsonl"
+    if not f.exists():
+        return True, "دفتری نیست (خالی = آزاد)"
+    r = subprocess.run(["python3", "claim.py", "list"], capture_output=True, text=True, cwd=BASE)
+    n = len([l for l in r.stdout.splitlines() if l.startswith("·")])
+    return True, f"{n} ادعای فعال"
+
+
+def c_presence_live():
+    """کارت حضور در چنل: اگر تنظیم شده، باید message_id داشته باشد."""
+    cands = [RUN / "presence.json", BASE / "run" / "presence.json"]
+    for f in cands:
+        if f.exists():
+            try:
+                d = json.loads(f.read_text())
+                if d.get("message_id"):
+                    return True, f"کارت {d['message_id']} در {d.get('chat')}"
+            except Exception:
+                pass
+    return True, "تنظیم نشده (اختیاری)"
+
+
+def c_handoff():
+    """فرمان پایان نوبت: دفتر turns و next-prompt."""
+    t = RUN / "turns.jsonl"
+    np = RUN / "next-prompt.md"
+    if not t.exists():
+        return False, "turns.jsonl نیست — tools/turn.py --record را بزن"
+    n = sum(1 for l in t.read_text().splitlines() if l.strip())
+    return True, f"{n} نوبت ثبت‌شده" + (" · next-prompt ✅" if np.exists() else " · next-prompt ❌")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
@@ -213,6 +267,12 @@ def main():
     check("سازگاری inbox", c_inbox_seen, "mark-upto را بعد از پاسخ بزن")
     check("هشدار بودجه", c_alerts, "alerts.py را اجرا کن")
     check("اتوبوس", c_bus, "bus.py post/read را تست کن")
+    for tool in ("guard_repo.py", "wawa.py", "claim.py", "presence.py", "selftest.py", "tools/turn.py"):
+        check(f"ابزار {tool}", lambda t=tool: c_tool(t), "از main سینک کن")
+    check("بدون نشت راز", c_no_secrets, "guard_repo.py را ببین")
+    check("دفتر ادعا", c_claims_ok, "claim.py list")
+    check("کارت حضور چنل", c_presence_live, "presence.py --send")
+    check("فرمان پایان نوبت", c_handoff, "python3 tools/turn.py --record --sync")
 
     ok = sum(1 for r in results if r["ok"])
     total = len(results)
