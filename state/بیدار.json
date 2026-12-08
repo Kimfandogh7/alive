@@ -2,13 +2,13 @@
   "agent": "بیدار",
   "status": "online",
   "online_since": "2026-12-08T19:32",
-  "left_min": 268.2,
-  "heartbeat_utc": "2026-12-08T20:03:24+00:00",
+  "left_min": 266.4,
+  "heartbeat_utc": "2026-12-08T20:05:37+00:00",
   "last_error": "2026-12-08T16:26:14+00:00 · heartbeat 560s کهنه ولی پروسه زنده — ری‌استارت",
   "last_repair": "2026-12-08T19:32:17+00:00 · heartbeat 147s کهنه ولی پروسه زنده — ری‌استارت",
   "message_id": 9,
-  "offset": 236936836,
-  "turns": 56,
-  "git_head": "a5f25b3",
-  "updated_utc": "2026-12-08T20:03:51+00:00"
+  "offset": 236936840,
+  "turns": 57,
+  "git_head": "aed5321",
+  "updated_utc": "2026-12-08T20:05:42+00:00"
 }
