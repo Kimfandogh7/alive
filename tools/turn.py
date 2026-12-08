@@ -153,8 +153,18 @@ def main(argv=None):
     ap.add_argument("--mark-upto", type=int, default=0)
     ap.add_argument("--commit", action="store_true", help="کامیت + push روی main")
     ap.add_argument("--sync", action="store_true", help="فقط ثبت، بدون کامیت")
+    ap.add_argument("--handoff", action="store_true",
+                    help="فقط خواندن run/next-prompt.md و چاپش (برای زنجیرهٔ fast_reply)")
     ap.add_argument("--status", action="store_true")
     a = ap.parse_args(argv)
+
+    if a.handoff:
+        np = RUN / "next-prompt.md"
+        if not np.exists():
+            print("next-prompt.md نیست — اول --record را بزن.", file=sys.stderr)
+            return 1
+        print(np.read_text(encoding="utf-8").strip())
+        return 0
 
     if a.status:
         n = sum(1 for l in LEDGER.read_text(encoding="utf-8").splitlines() if l.strip()) \
@@ -216,6 +226,9 @@ def main(argv=None):
 
     print(f"✅ turn {no} ثبت شد · commit={commit or '—'} · "
           f"reply={len(reply)} کاراکتر · mark_upto={a.mark_upto} · next-prompt={np_path}")
+    if a.handoff:
+        print("\n── next-prompt ──")
+        print(np_path.read_text(encoding="utf-8").strip())
     if payload.get("push_error"):
         print(f"⚠️ push: {payload['push_error']}")
         return 1
