@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -41,10 +42,41 @@ def main():
         return 1
 
     client = TelegramClient(token, 0)
-    try:
-        res = client.send_message(a.to, text)
-    except TelegramError as e:
-        print(f"❌ ارسال شکست خورد: {e}")
+    # تلگرام گاهی روی پیام‌های بلند یا شبکهٔ ناپایدار SSL EOF می‌دهد؛
+    # سه تلاش با فاصله، و اگر باز هم نشد، تکه‌تکه کردن (۴۰۰۰ کاراکتر).
+    res, err = None, None
+    for attempt in range(3):
+        try:
+            res = client.send_message(a.to, text)
+            break
+        except TelegramError as e:
+            err = e
+            print(f"… تلاش {attempt + 1} شکست: {e} — تلاش دوباره", flush=True)
+            time.sleep(2 + attempt * 2)
+
+    if res is None and len(text) > 1000:
+        parts, chunk = [], ""
+        for line in text.splitlines(keepends=True):
+            if len(chunk) + len(line) > 3800:
+                parts.append(chunk)
+                chunk = ""
+            chunk += line
+        if chunk:
+            parts.append(chunk)
+        print(f"↪ تکه‌تکه می‌فرستم ({len(parts)} بخش)", flush=True)
+        res = None
+        for i, part in enumerate(parts, 1):
+            try:
+                res = client.send_message(a.to, part)
+                print(f"  ✅ بخش {i}/{len(parts)}", flush=True)
+                time.sleep(1)
+            except TelegramError as e:
+                err = e
+                print(f"  ❌ بخش {i}: {e}", flush=True)
+                break
+
+    if res is None:
+        print(f"❌ ارسال شکست خورد: {err}")
         return 2
 
     workdir = os.path.join(BASE, a.workdir)
