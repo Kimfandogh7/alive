@@ -147,8 +147,8 @@ def cycle(st):
         if r.get("chat_id") != GROUP:
             continue
         text = (r.get("text") or "").strip()
-        if not text:
-            continue
+        if not text or text.startswith(PREFIX) or PREFIX in text[:8]:
+            continue          # پیامی که خودمان از اتوبوس آینه کردیم، برنگردان
         ok, _ = post_bus(f"{ME}: {text}")
         if ok:
             print(f"  → bus (من): {text[:50]}")
