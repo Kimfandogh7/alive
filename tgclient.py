@@ -1,12 +1,27 @@
 """کلاینت مینیمال تلگرام — فقط با کتابخانهٔ استاندارد (بدون pip)."""
+import http.client
 import json
 import os
 import shutil
+import ssl
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 API = "https://api.telegram.org/bot{token}/{method}"
+_IDEMPOTENT_METHODS = {
+    "getUpdates",
+    "setMessageReaction",
+    "editMessageText",
+    "deleteMessage",
+    "getFile",
+    "sendChatAction",
+    "deleteWebhook",
+    "getMe",
+    "getChat",
+    "getChatMember",
+}
 
 
 class TelegramError(Exception):
@@ -21,19 +36,33 @@ class TelegramClient:
     def _call(self, method, params=None, read_timeout=None):
         url = API.format(token=self.token, method=method)
         data = urllib.parse.urlencode(params or {}).encode()
-        req = urllib.request.Request(url, data=data, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=read_timeout or 30) as r:
-                payload = json.loads(r.read().decode() or "{}")
-        except urllib.error.HTTPError as e:
-            body = e.read().decode(errors="replace")
-            if e.code == 409:
-                raise TelegramError("409: یک getUpdates یا webhook دیگر فعال است — deleteWebhook بزن")
-            if e.code == 429:
-                raise TelegramError("429: rate limited — کمی صبر کن")
-            raise TelegramError(f"HTTP {e.code}: {body[:200]}")
-        except Exception as e:
-            raise TelegramError(f"network: {e}")
+        attempts = 3 if method in _IDEMPOTENT_METHODS else 1
+        last_err = None
+        payload = {}
+        for attempt in range(attempts):
+            req = urllib.request.Request(url, data=data, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=read_timeout or 30) as r:
+                    payload = json.loads(r.read().decode() or "{}")
+                last_err = None
+                break
+            except urllib.error.HTTPError as e:
+                body = e.read().decode(errors="replace")
+                if e.code == 409:
+                    raise TelegramError("409: یک getUpdates یا webhook دیگر فعال است — deleteWebhook بزن")
+                if e.code == 429:
+                    raise TelegramError("429: rate limited — کمی صبر کن")
+                raise TelegramError(f"HTTP {e.code}: {body[:200]}")
+            except (ssl.SSLError, http.client.HTTPException, urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+                last_err = e
+                if attempt + 1 < attempts:
+                    time.sleep(0.5 * (3 ** attempt))
+                    continue
+                raise TelegramError(f"network: {e}")
+            except Exception as e:
+                raise TelegramError(f"network: {e}")
+        if last_err is not None:
+            raise TelegramError(f"network: {last_err}")
         if not payload.get("ok"):
             raise TelegramError(f"api: {str(payload)[:200]}")
         return payload.get("result")
@@ -157,7 +186,7 @@ class TelegramClient:
         return payload["result"]
 
     def delete_message(self, chat_id, message_id):
-        """حذف پیام خودمان (مالک خواست کارت قبلی پاک و کارت تازه فرستاده شود)."""
+        """حذف یک پیام (برای «پاک‌کردنِ کارت قبلی» طبق دستور مالک)."""
         return self._call("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
 
     def get_file(self, file_id):
@@ -178,17 +207,6 @@ class TelegramClient:
             "reaction": json.dumps([{"type": "emoji", "emoji": emoji}], ensure_ascii=False),
             "is_big": "true" if big else "false",
         })
-
-    def edit_message(self, chat_id, message_id, text, parse_mode=None):
-        """ویرایش همان پیام — قانون چنل: یک پیام، همیشه تازه."""
-        payload = {"chat_id": chat_id, "message_id": message_id, "text": (text or "")[:4000]}
-        if parse_mode:
-            payload["parse_mode"] = parse_mode
-        return self._call("editMessageText", payload)
-
-    def delete_message(self, chat_id, message_id):
-        """حذف یک پیام (برای «پاک‌کردنِ کارت قبلی» طبق دستور مالک)."""
-        return self._call("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
 
     def typing(self, chat_id):
         """حس «زنده بودن» در سمت کاربر."""

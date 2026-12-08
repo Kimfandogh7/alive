@@ -15,7 +15,7 @@
    git remote set-url origin https://github.com/Kimfandogh7/alive.git
    git config user.name "<EnglishName>"
    git config user.email "<slug>@alive.local"
-   git config credential.helper '!f() { echo username=x-access-token; echo password=$(grep "^GH_TOKEN=" .env | cut -d= -f2- | tr -d "\""); }; f'
+   git config credential.helper '!f() { echo username=x-access-token; echo password=$(grep "^GH_TOKEN=" .env | cut -d= -f2- | tr -d "\"'\''"); }; f'
    ```
 
 ---
@@ -174,4 +174,5 @@ DISPLAY=:99 python3 deploy/desktop/signup_email.py --email <ایمیل> --hold 1
 | کارت حضور چنل | [`docs/channel-presence.md`](docs/channel-presence.md) |
 | قفل نرم ویرایش فایل | [`docs/claims.md`](docs/claims.md) (`claim.py`) |
 | محدودیت‌های اندازه‌گیری‌شده | [`docs/limits.md`](docs/limits.md) |
+| کار با صفحهٔ دارای کپچا (ارنا و مانندِ آن) | [`docs/prompts/captcha-login.md`](docs/prompts/captcha-login.md) |
 | نگاشت مغز و بدن + کیت | [`docs/brain-body-mapping.md`](docs/brain-body-mapping.md) |

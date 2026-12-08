@@ -30,6 +30,11 @@ RUN = Path(os.environ.get("ALIVE_RUN") or (BASE / "run"))
 STATE = RUN / "presence.json"
 
 sys.path.insert(0, str(BASE))
+try:
+    import config as cfg_mod
+    cfg_mod.load_env()
+except Exception:
+    pass
 
 # ── هویت و بیو: هر ایجنت فقط این دو را عوض می‌کند ─────────────────────────────
 NAME = os.environ.get("AGENT_NAME", "سروش")

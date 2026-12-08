@@ -5,6 +5,7 @@
 """
 import json
 import os
+import subprocess
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -145,10 +146,18 @@ def build_status():
             clock_age = None
 
     budget_min = float(session.get("budget_min") or clock.get("budget_min") or 300)
+    try:
+        repo_head = subprocess.check_output(
+            ["git", "-C", str(BASE), "rev-parse", "--short", "HEAD"],
+            text=True, stderr=subprocess.DEVNULL, timeout=3,
+        ).strip()
+    except Exception:
+        repo_head = ""
 
     return {
         "now": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "agent_name": AGENT_NAME,
+        "repo_head": repo_head,
         "budget_min": budget_min,
         "clock": clock,
         "clock_age_s": clock_age,
@@ -202,6 +211,8 @@ PAGE = """<!doctype html>
   .badge.warn-bg{background:rgba(251,191,36,.16);color:var(--warn)}
   .err-box{margin-top:8px;padding:6px 8px;border-radius:8px;background:rgba(248,113,113,.12);
            color:var(--bad);font-size:12px;word-break:break-word}
+  .warn-box{margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(251,191,36,.12);
+            color:var(--warn);font-size:12px;word-break:break-word}
   .bar{height:8px;background:#1c263f;border-radius:6px;overflow:hidden;margin-top:10px}
   .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),#22d3ee)}
   .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--dim);direction:ltr;text-align:right}
@@ -302,10 +313,13 @@ async function tick(){
         const on = st.status === 'online';
         const stale = st.hb_age_s !== null && st.hb_age_s > 90;
         const low = typeof st.left_min === 'number' && st.left_min <= 10;
-        const cls = !on ? 'bad-border' : (stale || low ? 'warn-border' : 'ok-border');
+        const codeDiff = st.git_head && s.repo_head && st.git_head !== s.repo_head;
+        const cls = !on ? 'bad-border' : (stale || low || codeDiff ? 'warn-border' : 'ok-border');
         const bcls = !on ? 'bad-bg' : (stale || low ? 'warn-bg' : 'ok-bg');
         const label = !on ? 'آفلاین' : (stale ? 'heartbeat کهنه' : (low ? 'بودجه کم' : 'آنلاین'));
         const err = st.last_error ? `<div class="err-box">خطا: ${esc(st.last_error)}</div>` : '';
+        const rep = st.last_repair ? `<div class="warn-box">تعمیر: ${esc(st.last_repair)}</div>` : '';
+        const headTxt = st.git_head ? esc(st.git_head) + (codeDiff ? ' ⚠️ کهنه' : '') : '—';
         return `<div class="card ${cls}">
           <div class="row" style="border:0;padding:0 0 8px">
             <strong><span class="dot ${on?'ok':'bad'}"></span>${esc(st.agent)}</strong>
@@ -315,7 +329,8 @@ async function tick(){
           <div class="row"><span>آنلاین از</span><span class="mono">${esc((st.online_since||'').slice(11,16)||'—')}</span></div>
           <div class="row"><span>heartbeat</span><span class="mono">${esc((st.heartbeat_utc||'').slice(11,19)||'—')}${st.hb_age_s!==null?' ('+st.hb_age_s+'s)':''}</span></div>
           <div class="row"><span>کارت چنل / نوبت</span><span class="mono">${st.message_id?'#'+st.message_id:'—'} · ${st.turns??0}</span></div>
-          ${err}
+          <div class="row"><span>کد (git_head)</span><span class="mono">${headTxt}</span></div>
+          ${rep}${err}
         </div>`;
       }).join('');
     }

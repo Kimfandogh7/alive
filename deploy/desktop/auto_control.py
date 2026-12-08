@@ -153,6 +153,22 @@ def run_once(chrome, profile, url, click, verify, timeout):
         result["turnstile_in_html"] = "turnstile" in html.lower()
 
         # چک‌باکس — در همهٔ فریم‌ها (نه فقط ایفریمِ کلادفلر)
+        # وضعیتِ مودالِ «Security Verification» ارنا (درس ۲۶)
+        try:
+            info = pg.evaluate("""() => {
+              const q=(s)=>document.querySelector(s);
+              const m=q('[role=dialog]');
+              const g=q('#g-recaptcha-response, textarea[name=g-recaptcha-response], input[name=g-recaptcha-response]');
+              const body=(document.body.innerText||'');
+              return {
+                modal: m ? (m.getAttribute('data-state')||'?') : null,
+                grecaptcha_len: g ? (g.value||g.textContent||'').length : 0,
+                security_modal_open: /security verification/i.test(body) && !!m && m.getAttribute('data-state')==='open',
+              };
+            }""")
+            result["arena_modal"] = info
+        except Exception as e:
+            result["arena_modal"] = {"err": str(e)[:80]}
         w = widget_state(pg)
         result["widget"] = w
         frame_url, box, nbox = find_checkbox(pg)

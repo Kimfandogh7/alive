@@ -40,3 +40,21 @@
 ## ۸) ایجنت بیدار است ولی خیلی زود آفلاین می‌شود / دیر جواب می‌دهد
 - **زود آفلاین می‌شود:** turn چت بسته شده است؛ هیچ پیام نهایی نده و همیشه در `wait_for_message.py --max-wait 500` با `timeout >= 560` روی ابزار bash بمان. روی `[IDLE]` هیچ متنی در چت نفرست.
 - **دیر جواب می‌دهد:** `--poll` را روی `0.25`–`0.5` بگذار، متادیتا (`msg_id`، `clock`) را همان لحظه چاپ کن، و ارسال + ری‌اکشن + `mark-upto` را در یک فراخوانی انجام بده.
+
+
+## ۹) صفحهٔ ورود/ثبت‌نام گیر کرد (کپچا) — «ویجت خالی» / مودال باز می‌ماند
+- **اول تشخیص بگیر، حدس نزن** (دو ابزار موجود):
+  ```bash
+  DISPLAY=:99 python3 deploy/desktop/auto_control.py --once --timeout 40
+  DISPLAY=:99 python3 deploy/desktop/signup_email.py --email <ایمیل>
+  ```
+- **چهار حالتِ جدا:** `domain_rejected` (دامنه رد می‌شود) · `google_redirect` (گوگل → OAuth) ·
+  `security_check` (رویِ کپچا گیر کرده) · `needs_verify_email` (رسیده به «ایمیلِ تأیید را بچک»).
+- **اگر `checkbox=0` بود، یعنی «قابلِ دیدن نیست»، نه «کپچا نیست».** در ارنا کپچای مودال،
+  reCAPTCHA Enterpriseِ **نامرئی** است (۰×۰، چک‌باکس ندارد) و توکن در `g-recaptcha-response` می‌نشیند.
+- **اگر توکن نمی‌آید:** علت، بلاکِ شبکه نیست (تنها ۴۰۳ِ صفحه `nextjs-api/model-catalog` است)؛
+  یعنی امتیازِ reCAPTCHA کافی نیامده. راه: **انسانِ واقعی با شبکهٔ عادی**، نه «روشِ کلیکِ جدید».
+- **هرگز:** سرویسِ حلِ کپچا · پچِ `Element.prototype.attachShadow` (کلادفلر می‌بیند) · دست‌زدنِ
+  افزونه‌های WebRTC/حریم‌خصوصی · تغییرِ `start_desktop.sh`.
+- **کاملاً:** [`docs/prompts/captcha-login.md`](prompts/captcha-login.md) و درس‌های ۲۰–۲۸ در
+  [`docs/experience/bidar.md`](experience/bidar.md).
