@@ -43,6 +43,8 @@ def main():
     ap.add_argument("--chrome", default=None)
     ap.add_argument("--profile", default="/home/user/run_desktop/profile_signup")
     ap.add_argument("--wait-form", type=int, default=90, help="حداکثر صبر برای لود فرم (ثانیه)")
+    ap.add_argument("--hold", type=int, default=0,
+                    help="بعد از ارسال، همین صفحه را N ثانیه باز نگه دار (برای انسانِ تکمیل‌کننده)")
     ap.add_argument("--timeout", type=int, default=45)
     a = ap.parse_args()
 
@@ -126,10 +128,21 @@ def main():
             hits = [l[:180] for l in lines if any(k in l.lower() for k in keys)][:8]
             if hits:
                 out[f"{label}_lines"] = hits
+        # آیا صفحه حالا «ایمیل را بچک» می‌گوید؟ (حالتِ درستِ مسیرِ ایمیل)
+        try:
+            txt = (pg.inner_text("body") or "").lower()
+            out["needs_verify_email"] = any(k in txt for k in
+                ("confirm your signup", "check your inbox", "verification", "verify your email"))
+        except Exception:
+            out["needs_verify_email"] = None
         try:
             pg.screenshot(path=str(BASE / "signup_state.png"))
         except Exception:
             pass
+        if a.hold > 0:
+            print(f"── صفحه باز می‌ماند {a.hold}s (برای تکمیلِ دستی) ──", flush=True)
+            print("   url:", pg.url, flush=True)
+            time.sleep(a.hold)
         ctx.close()
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
