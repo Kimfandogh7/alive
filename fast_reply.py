@@ -1,0 +1,106 @@
+"""پاسخ سریع در یک پروسه: ریاکشن (موازی) + ارسال پیام (با بازآزمون SSL و --file) + علامت‌زدن inbox."""
+import argparse
+import concurrent.futures
+import json
+import os
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import config as cfg_mod
+from tgclient import TelegramClient, TelegramError
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+
+
+def send_with_retry(client, chat_id, text):
+    parts = [text]
+    if len(text) > 3900:
+        parts, chunk = [], ""
+        for line in text.splitlines(keepends=True):
+            if len(chunk) + len(line) > 3800:
+                if chunk:
+                    parts.append(chunk)
+                chunk = ""
+            chunk += line
+        if chunk:
+            parts.append(chunk)
+
+    res = None
+    for part in parts:
+        err = None
+        for attempt in range(3):
+            try:
+                res = client.send_message(chat_id, part)
+                err = None
+                break
+            except TelegramError as e:
+                err = e
+                time.sleep(1 + attempt)
+        if err is not None:
+            raise err
+    return res
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--to", type=int, required=True)
+    ap.add_argument("--text")
+    ap.add_argument("--file")
+    ap.add_argument("--react-msg", type=int, nargs="*", default=[])
+    ap.add_argument("--emoji", default="👀")
+    ap.add_argument("--mark-upto", type=int, default=0)
+    ap.add_argument("--workdir", default="run")
+    a = ap.parse_args()
+
+    text = a.text
+    if a.file:
+        text = Path(a.file).read_text(encoding="utf-8")
+    if not text:
+        print("متنی برای فرستادن نیست.")
+        return 1
+
+    cfg_mod.load_env()
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        print("توکن پیدا نشد.")
+        return 1
+
+    client = TelegramClient(token, 0)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        react_futs = [
+            (mid, ex.submit(client.set_message_reaction, a.to, mid, a.emoji))
+            for mid in a.react_msg
+        ]
+        send_fut = ex.submit(send_with_retry, client, a.to, text)
+        res = send_fut.result()
+        for mid, fut in react_futs:
+            try:
+                fut.result()
+                print(f"✅ ریاکشن {a.emoji} روی {mid}")
+            except Exception as e:
+                print(f"⚠️ ریاکشن {mid}: {e}")
+
+    workdir = os.path.join(BASE, a.workdir)
+    os.makedirs(workdir, exist_ok=True)
+    rec = {
+        "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "chat_id": a.to,
+        "text": text,
+        "message_id": (res or {}).get("message_id"),
+    }
+    with open(os.path.join(workdir, "outbox.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    print(f"✅ ارسال شد به {a.to} (message_id={rec['message_id']}) · {len(text)} کاراکتر")
+
+    if a.mark_upto > 0:
+        with open(os.path.join(workdir, "inbox_seen.txt"), "w", encoding="utf-8") as f:
+            f.write(str(a.mark_upto))
+        print(f"✅ علامت خورد تا {a.mark_upto}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
