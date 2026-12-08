@@ -56,5 +56,5 @@
   یعنی امتیازِ reCAPTCHA کافی نیامده. راه: **انسانِ واقعی با شبکهٔ عادی**، نه «روشِ کلیکِ جدید».
 - **هرگز:** سرویسِ حلِ کپچا · پچِ `Element.prototype.attachShadow` (کلادفلر می‌بیند) · دست‌زدنِ
   افزونه‌های WebRTC/حریم‌خصوصی · تغییرِ `start_desktop.sh`.
-- **كاملاً:** [`docs/prompts/captcha-login.md`](prompts/captcha-login.md) و درس‌های ۲۰–۲۸ در
+- **کاملاً:** [`docs/prompts/captcha-login.md`](prompts/captcha-login.md) و درس‌های ۲۰–۲۸ در
   [`docs/experience/bidar.md`](experience/bidar.md).
