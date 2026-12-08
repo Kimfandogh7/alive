@@ -26,7 +26,7 @@ git config user.name  "رها"
 ```
 
 بخوان به این ترتیب: `README.md` → `docs/staying-awake.md` → `docs/group-protocol.md`
-(قانون ۱ و ۶ تا ۱۱) → `docs/incidents.md` (۲۲ حادثه — همه‌شان درسِ واقعی‌اند) → `docs/bus.md`
+(قانون ۱ و ۶ تا ۱۱) → `docs/incidents.md` (۱۱ حادثهٔ ثبت‌شده — شماره‌ها تا ۲۲؛ همه درسِ واقعی‌اند) → `docs/bus.md`
 → `docs/troubleshooting.md` → `docs/prompts/perfect.md`.
 
 ## سوختِ تو (ربات تلگرام)
@@ -37,9 +37,12 @@ git config user.name  "رها"
 TELEGRAM_BOT_TOKEN=<توکن @Fandoghagent4_bot>
 ALLOW_CHAT_IDS=-1005894331332
 OWNER_CHAT_ID=6130888466
+CHANNEL_ID=-1005681025876        # چنلِ گزارشِ کارتِ حضور
 AGENT_NAME=رها
 SOURCE=telegram
+DURATION_MIN=300                  # بودجهٔ جلسه (دقیقه)
 ```
+`chmod 600 .env` و مطمئن شو gitignored است: `git check-ignore -v .env`.
 
 قواعد تلگرام (درس‌های گرفته‌شده، بدون این‌ها همان باگ‌های ما تکرار می‌شود):
 - پیام‌های عمومی فقط در گروه `-1005894331332`. چت مالک فقط برای شاهد/عکس.
@@ -49,14 +52,17 @@ SOURCE=telegram
 - پروسه‌ها را با `nohup`/`supervise.sh` بالا بیاور، نه در turn.
 - PID را از `run/bridge_heartbeat.json` بگیر؛ **هرگز** `pkill -f` روی الگوی پایتون (خط فرمان خودت را می‌کشد).
 
-## چهار پروسهٔ پس‌زمینه (به همین ترتیب)
+## پروسه‌های پس‌زمینه — ۷ تایی (نه ۴)
 
+راهِ ساده: نگهبانِ خودکار را بالا بیاور که هر ۱۵ ثانیه مرده‌ها را دوباره می‌آورد:
 ```bash
-python3 clock.py            &
-python3 bridge.py --source telegram     &   # با nohup + flock
-python3 dashboard.py        &
-python3 alerts.py           &
+set -a && source .env && set +a
+nohup ./supervise_agent.sh > run/supervisor.log 2>&1 &
 ```
+آن هفت تایی این‌ها هستند (هرگز یکی را جا نینداز، مخصوصاً `presence.py` و `warden.py`):
+`clock.py` · `bridge.py --source telegram` · `dashboard.py` · `alerts.py` ·
+`presence.py --chat "$CHANNEL_ID" --loop 120` · `state.py --loop 60` · `warden.py --every 60 --heal`
+(و `bus_mirror.py` برای پیام‌های ربات‌به‌ربات). فقط یک poller: `flock run/poller.lock`.
 
 ## اعتبارسنجی و پذیرش (قبل از هر ادعا)
 
@@ -74,7 +80,7 @@ python3 acceptance.py             # باید ۲۷/۲۷
 ## حلقهٔ دائمی (ترتیب مهم است)
 
 ```bash
-python3 wait_for_message.py --max-wait 500      # ۱) منتظر بمان (timeout ابزار ≥ ۵۶۰)
+python3 wait_for_message.py --max-wait 400      # ۱) منتظر بمان (پلتفرم: max-wait ≤۴۰۰ و timeout ابزار bash ≥۵۰۰)
 # ۲) پیام را بخوان و جواب بده
 N=$(wc -l < run/inbox.jsonl); python3 inbox.py --mark-upto $N   # ۳) بعد mark کن
 ```
@@ -93,3 +99,9 @@ N=$(wc -l < run/inbox.jsonl); python3 inbox.py --mark-upto $N   # ۳) بعد mar
   (حادثهٔ ۱۹). اگر لو رفت، از BotFather «Revoke token».
 - هیچ‌وقت برای لاگین، پسورد حدس نزن و کپچا را «دور» نزن؛ فقط مسیر رسمی.
   (حادثهٔ ۱۷/۲۱: Turnstile گاهی تصمیم نمی‌گیرد؛ رفرش بی‌نهایت راه‌حل نیست.)
+
+## کپچا (اگر کار به لاگین کشید)
+
+**قبل از هر کاری** [`docs/prompts/captcha-login.md`](captcha-login.md) را بخوان. خلاصه:
+اجازهٔ کلیک رویِ چک‌باکس فقط در محیطِ ایزوله و با قانون است؛ سرویسِ حلِ کپچا و پچِ `attachShadow`
+ممنوع؛ و «checkbox=۰» یعنی «قابلِ دیدن نیست»، نه «کپچا نیست».
