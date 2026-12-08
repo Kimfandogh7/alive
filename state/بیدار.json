@@ -2,11 +2,11 @@
   "agent": "بیدار",
   "status": "online",
   "online_since": "2026-12-08T14:30",
-  "left_min": 179.9,
-  "heartbeat_utc": "2026-12-08T16:30:47+00:00",
+  "left_min": 174.0,
+  "heartbeat_utc": "2026-12-08T16:36:46+00:00",
   "last_error": "2026-12-08T16:26:14+00:00 · heartbeat 560s کهنه ولی پروسه زنده — ری‌استارت",
   "message_id": 9,
-  "offset": 236936734,
-  "turns": 23,
-  "updated_utc": "2026-12-08T16:30:59+00:00"
+  "offset": 236936741,
+  "turns": 24,
+  "updated_utc": "2026-12-08T16:36:58+00:00"
 }
