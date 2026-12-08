@@ -140,12 +140,34 @@ def main(argv=None):
     except TelegramError as e:
         print(f"[bridge][warn] getMe: {e}", flush=True)
 
+    def write_heartbeat(phase):
+        """نوشتن heartbeat — باید هم قبل از fetch و هم بعد از پردازش صدا زده شود."""
+        from datetime import datetime
+        sess_elapsed = (datetime.now(timezone.utc)
+                        - datetime.fromisoformat(session["started_at"])).total_seconds()
+        hb = {
+            "pid": os.getpid(),
+            "now": now_iso(),
+            "uptime_s": round(time.time() - started, 1),
+            "session_started_at": session["started_at"],
+            "session_uptime_s": round(sess_elapsed, 1),
+            "budget_left_s": round(session["budget_min"] * 60 - sess_elapsed, 1),
+            "offset": offset,
+            "collected": count,
+            "phase": phase,
+        }
+        tmp = hb_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(hb, f, ensure_ascii=False)
+        os.replace(tmp, hb_path)
+
     allowed = set(cfg.allow_chat_ids)
     started = time.time()
     count = 0
     print(f"[bridge] شروع — offset={offset} · allowed={sorted(allowed)}", flush=True)
 
     while not STOP["now"]:
+        write_heartbeat("polling")  # «زنده‌ام» را قبل از fetch بنویس (درس حادثهٔ ۸)
         try:
             updates = client.get_updates(offset=offset) or []
         except TelegramError as e:
@@ -225,24 +247,7 @@ def main(argv=None):
             with open(off_path, "w", encoding="utf-8") as f:
                 json.dump({"offset": offset}, f)
 
-        from datetime import datetime
-        sess_elapsed = (datetime.now(timezone.utc)
-                        - datetime.fromisoformat(session["started_at"])).total_seconds()
-        hb = {
-            "pid": os.getpid(),
-            "now": now_iso(),
-            "uptime_s": round(time.time() - started, 1),
-            "session_started_at": session["started_at"],
-            "session_uptime_s": round(sess_elapsed, 1),
-            "budget_left_s": round(session["budget_min"] * 60 - sess_elapsed, 1),
-            "offset": offset,
-            "collected": count,
-            "phase": "stopped" if STOP["now"] else "polling",
-        }
-        tmp = hb_path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(hb, f, ensure_ascii=False)
-        os.replace(tmp, hb_path)
+        write_heartbeat("stopped" if STOP["now"] else "polling")
 
     with open(off_path, "w", encoding="utf-8") as f:
         json.dump({"offset": offset}, f)

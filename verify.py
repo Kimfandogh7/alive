@@ -140,8 +140,9 @@ def c_clock_fresh():
         return False, "clock.json نیست (clock.py اجرا نشده)"
     d = json.load(open(p, encoding="utf-8"))
     age = (datetime.now(timezone.utc) - datetime.fromisoformat(d["now_utc"])).total_seconds()
-    # بودجه از session.json خوانده می‌شود، نه عدد ثابت 7200 (جلسهٔ ۲ = ۵ ساعت)
-    budget = 7200
+    # بودجه از session.json خوانده می‌شود؛ اگر فایلِ لنگر نبود، از خودِ clock.json
+    # (elapsed + left) برداشت می‌کنیم — نه عدد ثابت ۷۲۰۰ که با جلسات ۳۰۰ دقیقه‌ای نمی‌سازد.
+    budget = d["session_elapsed_s"] + d["budget_left_s"]
     sp = os.path.join(RUN, "session.json")
     if os.path.exists(sp):
         try:
