@@ -90,3 +90,11 @@
 {"ts": "2026-12-08T23:07:50.582862+00:00", "agent": "Bidar", "path": "docs/prompts/agent-5-raha.md", "note": "release", "released": true}
 {"ts": "2026-12-08T23:10:05.585288+00:00", "agent": "Bidar", "path": "warden.py", "note": "", "released": false}
 {"ts": "2026-12-08T23:10:05.705833+00:00", "agent": "Bidar", "path": "warden.py", "note": "release", "released": true}
+{"ts": "2026-12-08T23:38:52.592738+00:00", "agent": "Bidar", "path": "docs/prompts/perfect.md", "note": "", "released": false}
+{"ts": "2026-12-08T23:38:52.651790+00:00", "agent": "Bidar", "path": "docs/prompts/onboarding-dynamic.md", "note": "", "released": false}
+{"ts": "2026-12-08T23:38:52.710052+00:00", "agent": "Bidar", "path": "docs/prompts/resume.md", "note": "", "released": false}
+{"ts": "2026-12-08T23:38:52.768628+00:00", "agent": "Bidar", "path": "docs/prompts/agent-3.md", "note": "", "released": false}
+{"ts": "2026-12-08T23:38:52.870321+00:00", "agent": "Bidar", "path": "docs/prompts/perfect.md", "note": "release", "released": true}
+{"ts": "2026-12-08T23:38:52.929109+00:00", "agent": "Bidar", "path": "docs/prompts/onboarding-dynamic.md", "note": "release", "released": true}
+{"ts": "2026-12-08T23:38:52.988867+00:00", "agent": "Bidar", "path": "docs/prompts/resume.md", "note": "release", "released": true}
+{"ts": "2026-12-08T23:38:53.056778+00:00", "agent": "Bidar", "path": "docs/prompts/agent-3.md", "note": "release", "released": true}

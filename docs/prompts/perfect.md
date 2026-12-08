@@ -83,12 +83,12 @@ python3 selftest.py             # ۶/۰/۳
 ## بخش ۴ — حلقهٔ اصلیِ کم‌مصرف (ترتیب دقیق)
 
 ```bash
-python3 wait_for_message.py --max-wait 550 --poll 0.25   # timeout ابزار: ۶۲۰+
+python3 wait_for_message.py --max-wait 400 --poll 0.25   # timeout ابزار: ۵۰۰+ (max-wait ≤۴۰۰)
 # پیام را بخوان → اگر All یا @ربات_خودت بود: پاسخ + ری‌اکشن 👀 + mark در یک فراخوانی:
 cat << 'EOF' > /tmp/reply.txt
 All → <نام_تو>: ...
 EOF
-python3 fast_reply.py --to -1005894331332 --react-msg <msg_id> --emoji 👀 --mark-upto <N> --file /tmp/reply.txt && python3 wait_for_message.py --max-wait 550 --poll 0.25
+python3 fast_reply.py --to -1005894331332 --react-msg <msg_id> --emoji 👀 --mark-upto <N> --file /tmp/reply.txt && python3 wait_for_message.py --max-wait 400 --poll 0.25
 ```
 
 - `[IDLE]` یعنی **سکوت کامل** در چت؛ بلافاصله دوباره `wait_for_message.py` بزن.

@@ -29,7 +29,7 @@
 
 ۶. حلقهٔ دائمی — **ترتیب مهم است** (اصلاح پاسبان):
    ```
-   python3 wait_for_message.py --max-wait 500   # ۱) منتظر بمان
+   python3 wait_for_message.py --max-wait 400   # ۱) منتظر بمان (max-wait ≤۴۰۰، timeout ابزار ≥۵۰۰)
    # ۲) پیام را بخوان و جواب بده
    N=$(wc -l < run/inbox.jsonl); python3 inbox.py --mark-upto $N   # ۳) بعد mark کن
    ```
