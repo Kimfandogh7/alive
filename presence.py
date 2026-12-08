@@ -166,6 +166,10 @@ def do_update(chat):
         msg = str(e)
         if "message is not modified" in msg:
             ok, note = True, " · بدون تغییر"
+        elif "message to edit not found" in msg or "message can't be edited" in msg:
+            print("↻ کارت قبلی پاک شده — کارت تازه ساخته می‌شود")
+            do_send(chat or st.get("chat"))
+            ok, note = True, " · بازسازی شد"
         else:
             ok, note = False, f" · {msg[:100]}"
     print(f"{'✅' if ok else '⚠️'} ویرایش · id={mid} · {now().strftime('%H:%M:%S')}{note}")
@@ -180,11 +184,26 @@ def main():
     ap.add_argument("--loop", type=int, default=0, help="هر چند ثانیه ویرایش کند (۰=یک‌بار)")
     ap.add_argument("--show", action="store_true", help="فقط چاپ قالب، بی‌شبکه")
     ap.add_argument("--offline", action="store_true", help="زدن 🔴 و ساعت آفلاین (هنگام بستن)")
+    ap.add_argument("--resend", action="store_true", help="کارت قبلی را پاک کن و کارت تازه بساز")
     a = ap.parse_args()
 
     if a.show:
         print(render(offline=a.offline))
         return 0
+
+    if a.resend:
+        st = load_state()
+        if st.get("message_id"):
+            try:
+                get_client().delete_message(a.chat or st.get("chat"), st["message_id"])
+                print(f"🗑 کارت قبلی ({st['message_id']}) پاک شد")
+            except Exception as e:
+                print(f"⚠️ حذف نشد: {str(e)[:80]}")
+        st["message_id"] = None
+        save_state(st)
+        do_send(a.chat)
+        if not a.loop:
+            return 0
 
     if a.send:
         do_send(a.chat)

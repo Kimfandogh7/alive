@@ -156,6 +156,10 @@ class TelegramClient:
             raise TelegramError(str(payload)[:300])
         return payload["result"]
 
+    def delete_message(self, chat_id, message_id):
+        """حذف پیام خودمان (مالک خواست کارت قبلی پاک و کارت تازه فرستاده شود)."""
+        return self._call("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
+
     def get_file(self, file_id):
         return self._call("getFile", {"file_id": file_id})
 
