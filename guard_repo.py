@@ -55,10 +55,11 @@ def main():
                 problems.append(f"فایل ممنوع tracked شده: {f}")
                 break
 
-    # ۲) راز داخل فایل tracked
+    # ۲) راز داخل فایل tracked (شامل بازگشایی base64 در state/bundles/*.json)
+    import base64, json
     for f in tracked:
         try:
-            if os.path.getsize(f) > 400_000:
+            if os.path.getsize(f) > 2_000_000:
                 continue
             body = open(f, encoding="utf-8", errors="ignore").read()
         except Exception:
@@ -66,6 +67,16 @@ def main():
         for pat, label in SECRET_PATTERNS:
             if pat.search(body):
                 problems.append(f"{label} داخل فایل tracked: {f}")
+        if f.startswith("state/bundles/") and f.endswith(".json"):
+            try:
+                bdata = json.loads(body)
+                for k, v in (bdata.get("files") or {}).items():
+                    raw = base64.b64decode(v).decode("utf-8", "ignore")
+                    for pat, label in SECRET_PATTERNS:
+                        if pat.search(raw):
+                            problems.append(f"{label} داخل base64 ({k}) در {f}")
+            except Exception:
+                pass
 
     # ۳) .env
     if os.path.exists(".env"):

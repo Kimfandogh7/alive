@@ -1,0 +1,25 @@
+{
+  "files": {
+    "turns.jsonl": "eyJ0dXJuIjogMSwgInJlY2VpdmVkX2F0IjogIjIwMjYtMTItMDhUMjM6Mzk6MDArMDA6MDAiLCAicmVjb3JkZWRfYXQiOiAiMjAyNi0xMi0wOFQyMzozOToxMyswMDowMCIsICJmcm9tIjogIjYxMzA4ODg0NjYiLCAiY2hhdF9pZCI6IC0xMDA1ODk0MzMxMzMyLCAidGl0bGUiOiAi2b7Yp9iz2K4iLCAiZGlkIjogItin2YLYr9in2YUg2KfZhtis2KfZheKAjNi02K/Zhzog2YTZhtqv2LEg27Ug2LPYp9i52KrZh9iMIGJyaWRnZS9jbG9jayDYr9ixIHJ1biDZhdit2YTbjNiMINiq2YTYp9i0INio2LHYp9uMINin24zYrNmG2KogwqvYsdmH2KfCuy4iLCAicmVwbHkiOiAi2b7Yp9iz2K46INis2YTYs9mH2ZQg27Ug2KLYutin2LIg2LTYryDZiCDaqdin2LHZkCDYp9uM2KzZhtiqINis2K/bjNivINiv2LEg2KzYsduM2KfZhiDYp9iz2KouIiwgIm1hcmtfdXB0byI6IDU2MCwgImNvbW1pdCI6IG51bGx9Cg==",
+    "bridge_offset.json": "eyJvZmZzZXQiOiAzNzM3MTg4NzN9",
+    "bridge_heartbeat.json": "eyJwaWQiOiAxMjQ3NjY2LCAibm93IjogIjIwMjYtMTItMDlUMTE6NDU6MjMrMDA6MDAiLCAidXB0aW1lX3MiOiA0MzU5OS4zLCAic2Vzc2lvbl9zdGFydGVkX2F0IjogIjIwMjYtMTItMDhUMTc6NDA6NDQrMDA6MDAiLCAic2Vzc2lvbl91cHRpbWVfcyI6IDY1MDgwLjAsICJidWRnZXRfbGVmdF9zIjogLTU3ODgwLjAsICJvZmZzZXQiOiAzNzM3MTg4NzMsICJjb2xsZWN0ZWQiOiAxMzgsICJwaGFzZSI6ICJwb2xsaW5nIn0=",
+    "poller.lock": "MTI0NzY2Ng==",
+    "presence.json": "ewogICJvbmxpbmVfc2luY2UiOiAiMjAyNi0xMi0wOFQxNToyNyswMDowMCIsCiAgImNoYXQiOiAiLTEwMDU2ODEwMjU4NzYiLAogICJtZXNzYWdlX2lkIjogMTAsCiAgImxhc3RfZWRpdF91dGMiOiAiMjAyNi0xMi0wOVQxMToyMToxMSswMDowMCIsCiAgImxhc3RfdHJ5X3V0YyI6ICIyMDI2LTEyLTA5VDExOjIxOjExKzAwOjAwIgp9",
+    "session.json": "ewogICJzdGFydGVkX2F0IjogIjIwMjYtMTItMDlUMTA6NDg6MjhaIiwKICAiYnVkZ2V0X21pbiI6IDMwMCwKICAiIHN0YXJ0ZWRfZXBvY2giOiAxNzk2ODEzMzA4LAogICJkdXJhdGlvbl9taW4iOiAzMDAKfQ==",
+    "clock.json": "eyJwaWQiOiAxMzUzNTM1LCAibm93X3V0YyI6ICIyMDI2LTEyLTA5VDExOjQ1OjM0KzAwOjAwIiwgInNlc3Npb25fc3RhcnRlZF9hdCI6ICIyMDI2LTEyLTA5VDEwOjQ4OjI4WiIsICJzZXNzaW9uX2VsYXBzZWRfcyI6IDM0MjYuNiwgInNlc3Npb25fZWxhcHNlZF9taW4iOiA1Ny4xLCAiYnVkZ2V0X2xlZnRfcyI6IDE0NTczLjQsICJidWRnZXRfbGVmdF9taW4iOiAyNDIuOSwgImJ1ZGdldF9kb25lIjogZmFsc2UsICJ0aWNrcyI6IDYzNywgImZyZWV6ZXNfZGV0ZWN0ZWQiOiAwLCAidG90YWxfZnJlZXplX3MiOiAwLjB9",
+    "inbox_seen.txt": "MAo="
+  },
+  "env": {
+    "ALLOW_CHAT_IDS": "6130888466,-1005894331332",
+    "SOURCE": "telegram        # fake | telegram",
+    "DURATION_MIN": "120       # بودجهٔ زمانی سخت (دقیقه)",
+    "POLL_TIMEOUT": "50        # long polling",
+    "MAX_ITERATIONS": "20000",
+    "MAX_TOOL_CALLS": "4",
+    "WORKDIR": "run",
+    "THINKER": "stub           # مرحلهٔ ۱ تست: stub (رایگان). بعداً api",
+    "OWNER_CHAT_ID": "6130888466",
+    "CHANNEL_ID": "-1005681025876"
+  },
+  "public_safe": true
+}
