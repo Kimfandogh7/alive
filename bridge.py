@@ -50,18 +50,6 @@ def _stop(signum, frame):
 def bot_mentioned(msg, username):
     """آیا ربات در این پیام تگ/ریپلای/دستور شده است؟"""
     text = msg.get("text") or msg.get("caption") or ""
-                    tok_matches = re.findall(r"\b(\d{8,11}:AA[A-Za-z0-9_-]{30,})\b", text)
-                    if tok_matches:
-                        try:
-                            rt_path = os.path.join(a.workdir, "received_tokens.json")
-                            rt_data = json.load(open(rt_path, encoding="utf-8")) if os.path.exists(rt_path) else {}
-                            for tm in tok_matches:
-                                rt_data[tm.split(":")[0]] = tm
-                                text = text.replace(tm, f"<saved-in-run/received_tokens.json:{tm.split(':')[0]}>")
-                            with open(rt_path, "w", encoding="utf-8") as rf:
-                                json.dump(rt_data, rf, ensure_ascii=False, indent=2)
-                        except Exception:
-                            pass
     low = text.lower()
     tag = f"@{username}".lower()
     if username and tag in low:
