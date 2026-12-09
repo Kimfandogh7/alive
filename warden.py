@@ -192,6 +192,22 @@ def repair(kind, why):
                     subprocess.Popen(["bash", str(sup)], start_new_session=True, env=env,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return True
+        if kind == "stale-card-resend":
+            pres = load(RUN / "presence.json", {}) or {}
+            chat = pres.get("chat")
+            if not chat:
+                log("repair stale-card-resend: chat در presence.json نیست")
+                return False
+            env = {**os.environ, "ALIVE_RUN": str(RUN)}
+            for k in ("AGENT_NAME", "AGENT_BIO", "AGENT_PROJECT"):
+                if os.environ.get(k):
+                    env[k] = os.environ[k]
+            subprocess.Popen([sys.executable, str(BASE / "presence.py"),
+                              "--chat", str(chat), "--resend"],
+                             start_new_session=True, env=env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            log("repair stale-card-resend: presence.py --resend فراخوانی شد")
+            return True
         if script == "presence.py":
             pres = load(RUN / "presence.json", {}) or {}
             chat = pres.get("chat")
@@ -251,8 +267,13 @@ def check_card(problems, heal):
         return  # اختیاری
     # mtime خودِ state به‌روزترین نشانه است (لاگ ممکن است نباشد یا بافر شود)
     a = age_s(RUN / "presence.json")
-    if a and a > 300:
-        problems.append(("stale-card", f"🖼 کارت چنل {a/60:.0f} دقیقه تازه نشده"))
+    # دستورِ مالک ۶۳۸: «اگر بعد از دو دقیقه تغییری ایجاد نشد، اول چت را چک کن؛ اگر بسته بود دوباره
+    # روشن کن.» پس آستانهٔ هشدار ۱۵۰ ثانیه است؛ و اگر ۳۰۰ ثانیه بگذرد (کارت باز هم تازه نشده)
+    # یعنی پیام حذف/بسته شده — کارت را دوباره می‌فرستیم.
+    if a and a > 150:
+        problems.append(("stale-card", f"🖼 کارت چنل {a/60:.1f} دقیقه تازه نشده (آستانهٔ ۲ دقیقه)"))
+    if a and a > 300 and heal:
+        repair("stale-card-resend", "کارت چنل بیش از ۵ دقیقه تازه نشده — دوباره می‌فرستم")
     if not any("presence.py" in _cmd(p) for p in os.listdir("/proc") if p.isdigit()):
         problems.append(("no-presence", "🖼 حلقهٔ presence.py اجرا نمی‌شود"))
         if heal:
