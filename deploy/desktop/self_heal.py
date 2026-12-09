@@ -443,11 +443,22 @@ def check_and_nudge_chat(chat_url: str) -> str:
     if res.get("busy"):
         ws.close()
         return f"busy ({res.get('url')})"
+    kw_js = """
+    (() => {
+      const btns = Array.from(document.querySelectorAll('button'));
+      const kw = btns.find(b => /Keep working/i.test(b.innerText || ''));
+      if (kw) { kw.click(); return true; }
+      return false;
+    })()
+    """
+    ws.send(json.dumps({"id": 25, "method": "Runtime.evaluate", "params": {"expression": kw_js, "returnByValue": True}}))
+    ws.recv()
+    time.sleep(1.0)
     nudge = (
         "بدون نوشتن متن پایانی در چت وب، بلافاصله در ابزار bash (با timeout: 620) اگر پیامی در inbox.jsonl هست پاسخ بده و مستقیم وارد حلقهٔ مرحلهٔ ۵ شو:\n"
         "python3 /home/user/alive/wait_for_message.py --auto-react --workdir /home/user/alive/run --max-wait 550"
     )
-    ws.send(json.dumps({"id": 3, "method": "Runtime.evaluate", "params": {"expression": "(() => { const ed = document.querySelector('.ProseMirror, [contenteditable=\"true\"], textarea'); if(ed) ed.focus(); })()"}}))
+    ws.send(json.dumps({"id": 3, "method": "Runtime.evaluate", "params": {"expression": "(() => { const eds = Array.from(document.querySelectorAll('.ProseMirror, [contenteditable=\"true\"]')); const ed = eds[eds.length - 1]; if(ed) ed.focus(); })()"}}))
     ws.recv()
     ws.send(json.dumps({"id": 4, "method": "Input.insertText", "params": {"text": nudge}}))
     ws.recv()
