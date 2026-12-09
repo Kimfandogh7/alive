@@ -1,14 +1,14 @@
 {
   "agent": "بیدار",
   "status": "online",
-  "online_since": "2026-12-09T00:27",
-  "left_min": 173.5,
-  "heartbeat_utc": "2026-12-09T02:33:25+00:00",
+  "online_since": "2026-12-09T11:01",
+  "left_min": 298.4,
+  "heartbeat_utc": "2026-12-09T11:02:16+00:00",
   "last_error": "2026-12-08T16:26:14+00:00 · heartbeat 560s کهنه ولی پروسه زنده — ری‌استارت",
-  "last_repair": "2026-12-09T00:28:03+00:00 · حلقهٔ حضور خاموش بود — دوباره راه انداختم",
-  "message_id": 15,
-  "offset": 236937010,
-  "turns": 123,
-  "git_head": "5fea74f",
-  "updated_utc": "2026-12-09T02:33:33+00:00"
+  "last_repair": "2026-12-09T11:01:15+00:00 · clock.py مرده بود — بالا آوردم",
+  "message_id": 17,
+  "offset": 236937012,
+  "turns": 124,
+  "git_head": "af04210",
+  "updated_utc": "2026-12-09T11:02:51+00:00"
 }
