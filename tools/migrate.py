@@ -54,6 +54,15 @@ def _contains_secret(text):
     return any(re.search(p, text) for p in SECRET_PATTERNS)
 
 
+def _write_atomic(path, data: bytes):
+    """نوشتنِ اتمی (.tmp + replace) — اگر SIGTERM وسطِ نوشتن بخورد، فایل ۰ بایت نمی‌شود."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
 def read_json(p):
     try:
         return json.loads(Path(p).read_text(encoding="utf-8"))
@@ -101,11 +110,17 @@ def bundle(src, out, public_safe=False):
                     sys.exit(f"❌ نشت احتمالی راز در متغیر {k} — خروجی عمومی لغو شد")
                 payload["env"][k] = v
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    _write_atomic(Path(out), json.dumps(payload, ensure_ascii=False, indent=2).encode())
     off = payload["files"].get("bridge_offset.json", "")
+    off_val = "?"
+    if off:
+        try:
+            off_val = json.loads(base64.b64decode(off).decode()).get("offset", "?")
+        except Exception:
+            # فایلِ خراب نباید ساختِ بسته را بکشد (قانون: ورودیِ بد = توقفِ کنترل‌شده)
+            off_val = "نامشخص (خراب)"
     print(f"بسته ساخته شد ({'عمومی/امن' if public_safe else 'کامل'}): {len(payload['files'])} فایل · "
-          f"{len(payload['env'])} کلیدِ غیرمحرمانه · "
-          f"offset={json.loads(base64.b64decode(off).decode()).get('offset') if off else '?'}")
+          f"{len(payload['env'])} کلیدِ غیرمحرمانه · offset={off_val}")
 
 
 def unbundle(dst, bundle_file, apply, skip_presence=False):
@@ -121,7 +136,7 @@ def unbundle(dst, bundle_file, apply, skip_presence=False):
         if not apply:
             print(f"  [dry] {name}")
             continue
-        d.write_bytes(base64.b64decode(b64))
+        _write_atomic(d, base64.b64decode(b64))
         print(f"  نوشته شد: {name}")
     env_dst = Path(dst).parent / ".env"
     existing = set()
