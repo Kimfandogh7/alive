@@ -54,7 +54,7 @@ def auto_react_awake(workdir, rows):
             sender = (r.get("from") or "").strip().lstrip("@").lower()
             if sender and sender in self_names:
                 continue
-            if r.get("reply_expected", False) or r.get("addressed") in ("all", "solo") or not r.get("from_bot", False):
+            if r.get("reply_expected", False) or r.get("addressed") in ("all", "solo"):
                 k = f"{chat_id}:{msg_id}"
                 if k not in reacted and k not in seen_keys:
                     seen_keys.add(k)
@@ -116,7 +116,8 @@ def main():
     ap.add_argument("--workdir", default="run")
     ap.add_argument("--max-wait", type=float, default=240)
     ap.add_argument("--poll", type=float, default=0.5)
-    ap.add_argument("--no-react", action="store_true", help="غیرفعال‌کردن ری‌اکشن خودکار 👀 در نوبت فعال")
+    ap.add_argument("--auto-react", action="store_true", help="ری‌اکشن اختیاری 👀 (پیش‌فرض خاموش برای رعایت قانون ۵)")
+    ap.add_argument("--no-react", action="store_true", help="سازگاری با قبل (پیش‌فرض خاموش است)")
     a = ap.parse_args()
 
     workdir = a.workdir if os.path.isabs(a.workdir) else os.path.join(BASE, a.workdir)
@@ -129,9 +130,6 @@ def main():
         if n > prev_n:
             rows = [json.loads(l) for l in open(inbox, encoding="utf-8") if l.strip()]
             new = rows[prev_n:]
-            mark_seen(workdir, n, prev_n=prev_n)
-            if not a.no_react:
-                auto_react_awake(workdir, new)
             # قانون ۱۰: همه را بخوان، ولی فقط برای تگ‌شده‌ها بیدار شو
             actionable = [r for r in new if r.get("reply_expected", True)]
             for r in new:
@@ -139,6 +137,8 @@ def main():
                     continue
                 print(f"  [خواندم] {r.get('from','?')}: {r['text'][:300]}")
             if actionable:
+                if a.auto_react and not a.no_react:
+                    auto_react_awake(workdir, new)
                 print(f"[WAKE] {len(actionable)} پیام خطاب به من پس از {time.time() - start:.2f}s انتظار")
                 for r in actionable:
                     print(f"  · chat={r['chat_id']} · msg_id={r.get('message_id')} · "
@@ -151,6 +151,7 @@ def main():
                 except Exception:
                     pass
                 return 0
+            mark_seen(workdir, n, prev_n=prev_n)
             print(f"[WAKE] فقط پیام‌های دیگران بود ({len(new)}) — خواندم، جواب نمی‌دهم")
         time.sleep(a.poll)
 

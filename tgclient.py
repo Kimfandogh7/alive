@@ -21,8 +21,18 @@ _IDEMPOTENT_METHODS = {
     "getMe",
     "getChat",
     "getChatMember",
-    "sendMessage",
 }
+
+
+def _is_handshake_eof(err):
+    cur = err
+    for _ in range(4):
+        if isinstance(cur, (ssl.SSLEOFError, ConnectionResetError)):
+            return True
+        cur = getattr(cur, "reason", None) or getattr(cur, "__cause__", None)
+        if cur is None:
+            break
+    return False
 
 
 class TelegramError(Exception):
@@ -37,7 +47,7 @@ class TelegramClient:
     def _call(self, method, params=None, read_timeout=None):
         url = API.format(token=self.token, method=method)
         data = urllib.parse.urlencode(params or {}).encode()
-        attempts = 3 if method in _IDEMPOTENT_METHODS else 1
+        attempts = 3 if method in _IDEMPOTENT_METHODS else (2 if method == "sendMessage" else 1)
         last_err = None
         payload = {}
         for attempt in range(attempts):
@@ -57,14 +67,15 @@ class TelegramClient:
                         retry_after = float(json.loads(body).get("parameters", {}).get("retry_after", 1.5))
                     except Exception:
                         pass
-                    if method in _IDEMPOTENT_METHODS and attempt + 1 < attempts:
+                    if (method in _IDEMPOTENT_METHODS or method == "sendMessage") and attempt + 1 < attempts:
                         time.sleep(min(max(retry_after, 0.5) + 0.3, 10.0))
                         continue
                     raise TelegramError(f"429: rate limited (retry_after={retry_after}s)")
                 raise TelegramError(f"HTTP {e.code}: {body[:200]}")
             except (ssl.SSLError, http.client.HTTPException, urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
                 last_err = e
-                if attempt + 1 < attempts:
+                can_retry = (method in _IDEMPOTENT_METHODS) or (method == "sendMessage" and _is_handshake_eof(e))
+                if can_retry and attempt + 1 < attempts:
                     time.sleep(0.5 * (3 ** attempt))
                     continue
                 raise TelegramError(f"network: {e}")
