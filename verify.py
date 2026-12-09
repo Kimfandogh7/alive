@@ -74,6 +74,11 @@ def c_no_secrets():
     for f in glob.glob("**/*", recursive=True):
         if f.startswith(".git/") or not os.path.isfile(f):
             continue
+        # run/ مصرفی و gitignore شده است و لاگِ خامِ پیام‌های گروه را نگه می‌دارد؛
+        # اگر مالک رمزی در گروه بفرستد، همان‌جا می‌نشیند. نشتِ واقعی فقط در فایل‌های
+        # tracked (guard_repo.py) و تاریخچهٔ گیت معنا دارد، پس run/ از این اسکن مستثنا است.
+        if f.startswith("run/"):
+            continue
         if f.endswith((".pyc", ".mp3", ".mp4", ".png", ".jpg", ".ogg")):
             continue
         try:

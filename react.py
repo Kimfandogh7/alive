@@ -5,6 +5,13 @@
     python3 react.py --chat <id> --msg-id <message_id>
     python3 react.py --last --chat <id>          # آخرین پیام آن چت
     python3 react.py --pending --chat <id>       # چاپ و ریاکشن روی پیام‌های All/solo خوانده‌نشدهٔ ثبت‌نشده
+    python3 react.py --last --chat <id> --dry-run  # فقط پیش‌نمایش، بدونِ ارسال
+
+نکات:
+  * `--msg` چند عدد می‌پذیرد.
+  * اگر ریاکشنِ یک پیام با 400 شکست بخورد (پیامِ قدیمی/حذف‌شده)، برنامه متوقف
+    نمی‌شود؛ بقیه اجرا و در پایان کدِ خروج ۲ می‌شود.
+  * ریاکشن‌هایِ موفق در `run/reacted.json` ثبت می‌شود تا `--pending` تکرار نزند.
 """
 import argparse, json, os, sys
 from pathlib import Path
@@ -40,6 +47,7 @@ def main():
     ap.add_argument("--pending", action="store_true", help="ریاکشن فقط روی پیام‌های خوانده‌نشدهٔ All/solo که هنوز ریاکشن نخورده‌اند")
     ap.add_argument("--emoji", default="👀")
     ap.add_argument("--workdir", default="run")
+    ap.add_argument("--dry-run", action="store_true", help="فقط پیش‌نمایش، بدونِ ارسال")
     a = ap.parse_args()
 
     msgs = list(a.msgs or [])
@@ -78,6 +86,10 @@ def main():
         print("پیام تازه‌ای برای ریاکشن نیست.")
         return 0
 
+    if a.dry_run:
+        print(f"🔎 dry-run: ریاکشن {a.emoji} روی {msgs} در {a.chat}")
+        return 0
+
     cfg_mod.load_env()
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     cli = TelegramClient(token, 0)
@@ -93,6 +105,7 @@ def main():
         except TelegramError as e:
             print(f"❌ پیام {mid}: {e}")
     save_reacted(a.workdir, reacted)
+    print(f"جمع: {ok_count} موفق · {len(msgs) - ok_count} ناموفق")
     return 0 if ok_count == len(msgs) else 2
 
 
