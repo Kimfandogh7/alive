@@ -1,12 +1,14 @@
 {
   "agent": "سروش",
   "status": "online",
-  "online_since": "2026-12-08T23:33",
-  "left_min": 245.1,
-  "heartbeat_utc": "2026-12-08T23:38:33+00:00",
+  "online_since": "2026-12-09T10:48",
+  "left_min": 256.3,
+  "heartbeat_utc": "2026-12-09T11:32:09+00:00",
   "last_error": "",
+  "last_repair": "",
   "message_id": 10,
-  "offset": 373718735,
-  "turns": 5,
-  "updated_utc": "2026-12-09T00:28:45+00:00"
+  "offset": 373718866,
+  "turns": 1,
+  "git_head": "b61a6ad",
+  "updated_utc": "2026-12-09T11:32:11+00:00"
 }
