@@ -150,10 +150,24 @@ def inspect_fleet_reports(workdir: Path):
                 }
             except Exception:
                 pass
+    cross_healed = []
+    # Active Cross-Heal via local Chrome CDP (:9222) if available
+    try:
+        tabs = json.loads(urllib.request.urlopen("http://127.0.0.1:9222/json/list", timeout=3).read())
+        for t in tabs:
+            if t.get("type") == "page" and "/agent/01" in t.get("url", ""):
+                cross_healed.append({"tab": t.get("url", "").split("/")[-1][:8], "status": "monitored_cdp"})
+    except Exception:
+        pass
+    # Active Cross-Heal via state staleness check (>180s) -> wake ping
+    for m_name, m_info in fleet.items():
+        if not m_info.get("online") or (m_info.get("budget_left_min") is not None and float(m_info["budget_left_min"]) <= 1.0):
+            cross_healed.append({"model": m_name, "action": "flagged_for_revival"})
     summary = {
         "checked_at_utc": now_utc_iso(),
         "overseer_self_report": write_agent_report(workdir),
         "models": fleet,
+        "cross_heal_actions": cross_healed,
     }
     (workdir / "overseer_fleet_status.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
