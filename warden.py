@@ -169,7 +169,7 @@ def repair(kind, why):
         pr = BASE / "presence.py"
         if pr.exists():
             env = {**os.environ, "ALIVE_RUN": str(RUN), "AGENT_NAME": AGENTNAME()}
-            subprocess.Popen(["python3", str(pr), "--resend"], start_new_session=True,
+            subprocess.Popen(["python3", str(pr), "--send"], start_new_session=True,
                              env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return True
     if kind.startswith("stale-"):
@@ -203,10 +203,10 @@ def repair(kind, why):
                 if os.environ.get(k):
                     env[k] = os.environ[k]
             subprocess.Popen([sys.executable, str(BASE / "presence.py"),
-                              "--chat", str(chat), "--resend"],
+                              "--chat", str(chat), "--send"],
                              start_new_session=True, env=env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            log("repair stale-card-resend: presence.py --resend فراخوانی شد")
+            log("repair stale-card-resend: presence.py --send فراخوانی شد (همان کارت ویرایش می‌شود)")
             return True
         if script == "presence.py":
             pres = load(RUN / "presence.json", {}) or {}
@@ -273,7 +273,7 @@ def check_card(problems, heal):
     if a and a > 150:
         problems.append(("stale-card", f"🖼 کارت چنل {a/60:.1f} دقیقه تازه نشده (آستانهٔ ۲ دقیقه)"))
     if a and a > 300 and heal:
-        repair("stale-card-resend", "کارت چنل بیش از ۵ دقیقه تازه نشده — دوباره می‌فرستم")
+        repair("stale-card-resend", "کارت چنل بیش از ۵ دقیقه تازه نشده — همان کارت را ویرایش می‌کنم")
     if not any("presence.py" in _cmd(p) for p in os.listdir("/proc") if p.isdigit()):
         problems.append(("no-presence", "🖼 حلقهٔ presence.py اجرا نمی‌شود"))
         if heal:
