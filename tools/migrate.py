@@ -19,6 +19,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,11 +31,27 @@ KEEP = [
     "bridge_offset.json", "bridge_heartbeat.json", "poller.lock",
     "presence.json", "session.json", "clock.json",
 ]
+# در ریپوی عمومی: inbox/outbox/analysis ممکن است حاوی توکن/رمز ارسالی در تاریخچه باشند؛ حذف می‌شوند.
+PUBLIC_SAFE_KEEP = [
+    "turns.jsonl", "bridge_offset.json", "bridge_heartbeat.json",
+    "poller.lock", "presence.json", "session.json", "clock.json",
+]
+SECRET_PATTERNS = (
+    r"\d{8,10}:[A-Za-z0-9_-]{30,}",
+    r"ghp_[A-Za-z0-9]{20,}",
+    r"github_pat_[A-Za-z0-9_]{20,}",
+    r"sk-[A-Za-z0-9_-]{20,}",
+    r"AIza[A-Za-z0-9_-]{20,}",
+)
 SECRET_KEYS = ("TELEGRAM_BOT_TOKEN", "GH_TOKEN", "MODEL_API_KEY")
 # کلیدهای غیرمحرمانه که هم باید بروند (درس ۴۰ — بازبینیِ پاسبان ۶۸۴)
 PLAIN_KEYS = ("AGENT_NAME", "AGENT_PROJECT", "CHANNEL_ID", "ALLOW_CHAT_IDS",
               "OWNER_CHAT_ID", "RULES_CHANNEL_ID", "DURATION_MIN", "POLL_TIMEOUT",
               "MAX_ITERATIONS", "MAX_TOOL_CALLS", "WORKDIR", "THINKER", "SOURCE")
+
+
+def _contains_secret(text):
+    return any(re.search(p, text) for p in SECRET_PATTERNS)
 
 
 def read_json(p):
@@ -57,16 +74,21 @@ def stop_bridge(pid, dry):
     return f" kill -TERM {pid} فرستاده شد"
 
 
-def bundle(src, out):
+def bundle(src, out, public_safe=False):
     """بستهٔ JSON بدونِ راز: فایل‌های KEEP + offset + کلیدهای غیرمحرمانهٔ .env."""
     import base64
-    payload = {"files": {}, "env": {}}
-    for name in KEEP:
+    payload = {"files": {}, "env": {}, "public_safe": bool(public_safe)}
+    keep_list = PUBLIC_SAFE_KEEP if public_safe else KEEP
+    for name in keep_list:
         s = Path(src) / name
         if s.exists():
-            payload["files"][name] = base64.b64encode(s.read_bytes()).decode()
-    if Path(src, "presence.json").exists() and out is None:
-        pass
+            raw = s.read_bytes()
+            if public_safe and _contains_secret(raw.decode("utf-8", "replace")):
+                sys.exit(f"❌ نشت احتمالی راز در {name} — خروجی عمومی لغو شد")
+            payload["files"][name] = base64.b64encode(raw).decode()
+    if public_safe:
+        # هم‌خوانی acceptance (seen=0 <= total=0) وقتی inbox.jsonl منتقل نمی‌شود
+        payload["files"]["inbox_seen.txt"] = base64.b64encode(b"0\n").decode()
     env_src = Path(src).parent / ".env"
     if env_src.exists():
         for line in env_src.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -75,19 +97,26 @@ def bundle(src, out):
                 continue
             k, v = line.split("=", 1)
             if k in PLAIN_KEYS and v.strip():
+                if public_safe and _contains_secret(v):
+                    sys.exit(f"❌ نشت احتمالی راز در متغیر {k} — خروجی عمومی لغو شد")
                 payload["env"][k] = v
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     off = payload["files"].get("bridge_offset.json", "")
-    print(f"بسته ساخته شد: {len(payload['files'])} فایل · {len(payload['env'])} کلیدِ غیرمحرمانه · "
+    print(f"بسته ساخته شد ({'عمومی/امن' if public_safe else 'کامل'}): {len(payload['files'])} فایل · "
+          f"{len(payload['env'])} کلیدِ غیرمحرمانه · "
           f"offset={json.loads(base64.b64decode(off).decode()).get('offset') if off else '?'}")
 
 
-def unbundle(dst, bundle_file, apply):
+def unbundle(dst, bundle_file, apply, skip_presence=False):
     """خواندنِ بسته و بازنویسی. فقط با --apply."""
     import base64
     p = json.loads(Path(bundle_file).read_text(encoding="utf-8"))
     Path(dst).mkdir(parents=True, exist_ok=True)
     for name, b64 in p["files"].items():
+        if skip_presence and name == "presence.json":
+            print("  [skip] presence.json (--skip-presence)")
+            continue
         d = Path(dst) / name
         if not apply:
             print(f"  [dry] {name}")
@@ -106,7 +135,8 @@ def unbundle(dst, bundle_file, apply):
                 f.write(f"{k}={v}\n")
         print(f"  env: {k}")
     if apply:
-        os.chmod(env_dst, 0o600)
+        if env_dst.exists():
+            os.chmod(env_dst, 0o600)
         print("بسته خوانده شد.")
 
 
@@ -118,6 +148,8 @@ def main():
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--export", metavar="BUNDLE.json",
                     help="بستهٔ JSON بدونِ راز برای انتقال به کانتینرِ دیگر")
+    ap.add_argument("--public-safe", action="store_true",
+                    help="حذف inbox/outbox/analysis و اسکن راز برای انتشار امن در ریپوی عمومی")
     ap.add_argument("--import", dest="imp", metavar="BUNDLE.json",
                     help="خواندنِ بسته و بازنویسیِ فایل‌ها + offset")
     ap.add_argument("--skip-presence", action="store_true",
@@ -126,10 +158,10 @@ def main():
 
     src, dst = Path(args.src), Path(args.dst)
     if args.export:
-        bundle(src, args.export)
+        bundle(src, args.export, public_safe=args.public_safe)
         return
     if args.imp:
-        unbundle(dst, args.imp, args.apply)
+        unbundle(dst, args.imp, args.apply, skip_presence=args.skip_presence)
         return
     dst.mkdir(parents=True, exist_ok=True)
 
