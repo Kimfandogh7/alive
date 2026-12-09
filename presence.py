@@ -4,11 +4,13 @@
 قانون مالک:
   • در چنل به تعداد ایجنت‌ها پیام باشد — نه بیشتر. یعنی هر ایجنت فقط یک پیام.
   • همان پیام هر ~۲ دقیقه آپدیت شود (ویرایش، نه ارسال تازه).
+  • `--send` هم اگر کارت قبلی در `run/presence.json` یا `state/<NAME>.json` پیدا شود،
+    پیام جدید نمی‌فرستد و همان کارت را ویرایش می‌کند (مگر با `--force-new`).
   • قالب ثابت: ایموجی وضعیت + نام + بیو + ساعت آنلاین/آفلاین + بودجهٔ مانده + پروژه.
   • 🟢 آنلاین · 🔴 آفلاین
 
 کاربرد:
-    python3 presence.py --chat @my_channel --send     # اولین بار: یک پیام می‌سازد
+    python3 presence.py --chat @my_channel --send     # اولین بار: می‌سازد؛ اگر قبلاً بود ویرایش می‌کند
     python3 presence.py --chat @my_channel --update   # از این به بعد: همان را ویرایش می‌کند
     python3 presence.py --chat @my_channel --loop 120 # هر ۱۲۰ ثانیه ویرایش (توصیه‌شده)
     python3 presence.py --show                        # فقط متن قالب را چاپ کن (بی‌شبکه)
@@ -19,10 +21,9 @@
 import argparse
 import json
 import os
-import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -60,6 +61,32 @@ def save_state(d):
     STATE.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def seed_from_repo_state(st):
+    """اگر run/presence.json هنوز message_id ندارد، از state/<AGENT>.json بخواند تا کارت تکراری نسازد."""
+    if st.get("message_id"):
+        return st
+    candidates = [BASE / "state" / f"{NAME}.json"]
+    state_dir = BASE / "state"
+    if state_dir.is_dir():
+        candidates.extend(sorted(state_dir.glob("*.json")))
+    for p in candidates:
+        if not p.exists():
+            continue
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if d.get("agent") == NAME and d.get("message_id"):
+            st["message_id"] = d["message_id"]
+            if not st.get("chat") and os.environ.get("CHANNEL_ID"):
+                st["chat"] = os.environ["CHANNEL_ID"]
+            if not st.get("online_since") and d.get("online_since"):
+                st["online_since"] = d["online_since"]
+            save_state(st)
+            break
+    return st
+
+
 def proc_alive(script):
     for d in os.listdir("/proc"):
         if not d.isdigit():
@@ -74,8 +101,7 @@ def proc_alive(script):
 
 
 def budget_line():
-    for f, keys in ((RUN / "clock.json", ("budget_left_min",)),
-                    (BASE / "run" / "clock.json", ("budget_left_min",))):
+    for f in (RUN / "clock.json", BASE / "run" / "clock.json"):
         if f.exists():
             try:
                 d = json.loads(f.read_text(encoding="utf-8"))
@@ -86,16 +112,28 @@ def budget_line():
     return "⏳ بودجه: نامعلوم"
 
 
-def online_since():
-    """شروع آنلاین: اول session.json (منبع حقیقت)، بعد state محلی."""
+def session_window():
+    """شروع و پایان تقریبی سشن از session.json."""
     for f in (RUN / "session.json", BASE / "run" / "session.json"):
         if f.exists():
             try:
-                started = json.loads(f.read_text(encoding="utf-8")).get("started_at")
+                d = json.loads(f.read_text(encoding="utf-8"))
+                started = d.get("started_at")
+                bmin = float(d.get("budget_min") or 0)
                 if started:
-                    return started[11:16]
+                    dt = datetime.fromisoformat(started)
+                    end = (dt + timedelta(minutes=bmin)).strftime("%H:%M") if bmin > 0 else ""
+                    return dt.strftime("%H:%M"), end
             except Exception:
                 pass
+    return "", ""
+
+
+def online_since():
+    """شروع آنلاین: اول session.json (منبع حقیقت)، بعد state محلی."""
+    start, _ = session_window()
+    if start:
+        return start
     st = load_state()
     if not st.get("online_since"):
         st["online_since"] = now().isoformat(timespec="minutes")
@@ -125,8 +163,12 @@ def render(offline=False):
     green = is_online() and not offline
     dot = "🟢" if green else "🔴"
     status = "آنلاین" if green else "آفلاین"
-    since = online_since()
-    when = f"{since}" if green else f"{now().strftime('%H:%M')}"
+    start, end = session_window()
+    since = start or online_since()
+    if green:
+        when = f"{since} تا ~{end} UTC" if end else f"{since}"
+    else:
+        when = f"{now().strftime('%H:%M')}"
     lines = [
         "╭─ ‧₊˚ 🌷 ˚₊‧ ─╮",
         f"  {dot} {NAME}",
@@ -157,7 +199,11 @@ def get_client():
     return TelegramClient(token)
 
 
-def do_send(chat):
+def do_send(chat, force_new=False):
+    st = seed_from_repo_state(load_state())
+    if not force_new and st.get("message_id"):
+        print(f"ℹ️ کارت قبلی پیدا شد (message_id={st['message_id']}) — به‌جای ساخت دوباره، ویرایش می‌شود")
+        return do_update(chat or st.get("chat"))
     cli = get_client()
     try:
         r = cli.send_message(chat, render())
@@ -166,17 +212,17 @@ def do_send(chat):
     mid = (r or {}).get("message_id")
     if not mid:
         sys.exit(f"❌ ارسال شد ولی message_id برنگشت: {str(r)[:200]}")
-    st = load_state()
     st.update({"chat": chat, "message_id": mid})
     save_state(st)
     print(f"✅ پیام پایه ساخته شد · message_id={mid} · از این به بعد فقط ویرایش می‌شود")
+    return True
 
 
 def do_update(chat):
-    st = load_state()
+    st = seed_from_repo_state(load_state())
     mid = st.get("message_id")
     if not mid:
-        return do_send(chat or st.get("chat"))
+        return do_send(chat or st.get("chat"), force_new=True)
     cli = get_client()
     # تلاش را قبل از صدا زدن ثبت کن: اگر شبکه قطع شود، «تلاش شده ولی ناموفق» دیده شود نه «کارت مرده»
     st["last_try_utc"] = now().isoformat(timespec="seconds")
@@ -190,7 +236,7 @@ def do_update(chat):
             ok, note = True, " · بدون تغییر"
         elif "message to edit not found" in msg or "message can't be edited" in msg:
             print("↻ کارت قبلی پاک شده — کارت تازه ساخته می‌شود")
-            do_send(chat or st.get("chat"))
+            do_send(chat or st.get("chat"), force_new=True)
             ok, note = True, " · بازسازی شد"
         else:
             ok, note = False, f" · {msg[:100]}"
@@ -205,7 +251,8 @@ def do_update(chat):
 def main():
     ap = argparse.ArgumentParser(description="یک پیام در چنل، همیشه تازه")
     ap.add_argument("--chat", default=None, help="آیدی یا @username چنل")
-    ap.add_argument("--send", action="store_true", help="اولین بار: ساخت پیام")
+    ap.add_argument("--send", action="store_true", help="اولین بار: ساخت پیام (اگر موجود بود ویرایش می‌کند)")
+    ap.add_argument("--force-new", action="store_true", help="ساخت اجباری کارت جدید حتی با وجود message_id قبلی")
     ap.add_argument("--update", action="store_true", help="ویرایش همان پیام")
     ap.add_argument("--loop", type=int, default=0, help="هر چند ثانیه ویرایش کند (۰=یک‌بار)")
     ap.add_argument("--show", action="store_true", help="فقط چاپ قالب، بی‌شبکه")
@@ -218,7 +265,7 @@ def main():
         return 0
 
     if a.resend:
-        st = load_state()
+        st = seed_from_repo_state(load_state())
         if st.get("message_id"):
             try:
                 get_client().delete_message(a.chat or st.get("chat"), st["message_id"])
@@ -227,12 +274,12 @@ def main():
                 print(f"⚠️ حذف نشد: {str(e)[:80]}")
         st["message_id"] = None
         save_state(st)
-        do_send(a.chat)
+        do_send(a.chat, force_new=True)
         if not a.loop:
             return 0
 
     if a.send:
-        do_send(a.chat)
+        do_send(a.chat, force_new=a.force_new)
         if not a.loop:
             return 0
 
