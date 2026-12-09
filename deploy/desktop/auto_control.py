@@ -32,6 +32,13 @@ CHECKBOX_IFRAME = "iframe[src*='challenges.cloudflare.com']"
 WIDGET_HINTS = ["cf-turnstile", "cf-turnstile-response", "turnstile"]
 
 
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import human as human_mod
+except Exception:                       # بدونِ human.py هم ابزار کار می‌کند
+    human_mod = None
+
+
 def widget_state(pg):
     """وضعیتِ ویجتِ Turnstile را از خودِ صفحه بخوان (نه از ایفریم).
     چرا: چک‌باکس پشتِ shadow-rootِ بسته است و locator آن را نمی‌بیند (درس ۲۱)؛
@@ -106,12 +113,16 @@ def browser_args():
             "--window-size=1280,900", "--disable-gpu"]
 
 
-def run_once(chrome, profile, url, click, verify, timeout):
+def run_once(chrome, profile, url, click, verify, timeout, human=True, seed=None):
     from playwright.sync_api import sync_playwright
 
     env = dict(os.environ)
     env.setdefault("DISPLAY", ":99")
     msgs, result = [], {"ok": False, "why": ""}
+    rng = (human_mod._rng(seed) if (human and human_mod) else None)
+    if rng:
+        result["human"] = True
+        result["seed"] = seed
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
             user_data_dir=profile, executable_path=chrome, headless=False, env=env,
@@ -120,6 +131,8 @@ def run_once(chrome, profile, url, click, verify, timeout):
         pg = ctx.pages[0] if ctx.pages else ctx.new_page()
         pg.set_default_timeout(timeout * 1000)
         pg.on("console", lambda m: msgs.append(f"{m.type}: {m.text[:160]}"))
+        if rng:                       # چند حرکتِ ماوس پیش از کار — آمادگیِ «انسان»
+            human_mod.wander(pg, rng)
 
         try:
             r = pg.goto(url, wait_until="commit", timeout=timeout * 1000)
@@ -135,8 +148,11 @@ def run_once(chrome, profile, url, click, verify, timeout):
                 el = pg.query_selector(sel)
                 if el:
                     try:
-                        el.click()
-                        result["clicked_login"] = sel
+                        if rng:
+                            result["clicked_login"] = sel + " (" + human_mod.click_like_human(pg, el, rng) + ")"
+                        else:
+                            el.click()
+                            result["clicked_login"] = sel
                     except Exception:
                         # درسِ ۱۷: اورلیِ data-state=open کلیکِ ماوس را می‌گیرد → کلیکِ JS
                         el.evaluate("e => e.click()")
@@ -178,9 +194,17 @@ def run_once(chrome, profile, url, click, verify, timeout):
 
         if box and nbox and click:
             try:
-                box.first.click(timeout=8000)
-                result["clicked_checkbox"] = True
-                time.sleep(10)
+                if rng:
+                    how = human_mod.click_like_human(pg, box.first, rng)
+                    result["click_mode"] = how
+                    if how == "failed":
+                        raise RuntimeError("کلیکِ انسانی ناموفق")
+                    result["clicked_checkbox"] = True
+                    time.sleep(human_mod.jitter(rng, 4000, 1500))   # صبرِ متغیر، نه ۱۰ ثانیهٔ ثابت
+                else:
+                    box.first.click(timeout=8000)
+                    result["clicked_checkbox"] = True
+                    time.sleep(10)
             except Exception as e:
                 result["why"] = f"کلیک چک‌باکس ناموفق: {str(e)[:120]}"
 
@@ -230,6 +254,9 @@ def main():
     ap.add_argument("--verify", action="store_true", default=True)
     ap.add_argument("--no-verify", dest="verify", action="store_false")
     ap.add_argument("--timeout", type=int, default=40)
+    ap.add_argument("--no-human", dest="human", action="store_false", default=True,
+                    help="کلیک/تایپِ انسانی را خاموش کن (پیش‌فرض: روشن)")
+    ap.add_argument("--seed", type=int, default=None, help="بذارِ تصادف (برای تکرارپذیری)")
     a = ap.parse_args()
 
     chrome = a.chrome or find_chrome()
@@ -240,7 +267,8 @@ def main():
 
     n = 1
     while True:
-        res, msgs = run_once(chrome, a.profile, a.url, a.click, a.verify, a.timeout)
+        res, msgs = run_once(chrome, a.profile, a.url, a.click, a.verify, a.timeout,
+                            human=a.human, seed=a.seed)
         print(f"── تلاش {n} ──")
         for k, v in res.items():
             print(f"  {k}: {v}")

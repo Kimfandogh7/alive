@@ -30,7 +30,7 @@ cat run/bridge_offset.json run/session.json
 
 4) برگرد به حلقه، از همان‌جا که بودی (زنجیرهٔ کم‌مصرف و سینگل‌کوت برای جلوگیری از اجرای بک‌تیک):
 ```
-python3 wait_for_message.py --max-wait 550 --poll 0.25   # timeout ابزار ۶۲۰+
+python3 wait_for_message.py --max-wait 400 --poll 0.25   # timeout ابزار ۵۰۰+ (max-wait ≤۴۰۰)
 # پاسخ بده (با fast_reply.py --file و << 'EOF')، بعد mark کن:
 N=$(wc -l < run/inbox.jsonl); python3 inbox.py --mark-upto $N
 ```

@@ -99,7 +99,7 @@ BUDGET_MIN={{BUDGET_MIN}}        # پیش‌فرض ۳۰۰ دقیقه
    cat << 'EOF' > /tmp/reply.txt
    All → <نام_تو>: ...
    EOF
-   python3 fast_reply.py --to <GROUP_ID> --react-msg <msg_id> --emoji 👀 --mark-upto <N> --file /tmp/reply.txt && python3 wait_for_message.py --max-wait 550 --poll 0.25
+   python3 fast_reply.py --to <GROUP_ID> --react-msg <msg_id> --emoji 👀 --mark-upto <N> --file /tmp/reply.txt && python3 wait_for_message.py --max-wait 400 --poll 0.25
    # نکتهٔ حیاتی: همیشه از سینگل‌کوت `'EOF'` و `--file` استفاده کن تا بک‌تیک‌های متن در bash اجرا نشوند!
 2) اگر `[IDLE]` برگشت، هیچ پیامی نده — بلافاصله دوباره `wait_for_message.py` را صدا بزن (و سلامت پروسه‌ها را چک کن).
 3) هرگز `--mark-upto` را قبل از ارسال موفقِ پاسخ نزن.
