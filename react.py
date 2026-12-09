@@ -1,8 +1,10 @@
 """ریاکشن روی پیام — قانون «فقط وقتی خواندم».
 
 استفاده:
-    python3 react.py --chat <id> --msg <message_id> [--emoji 👀]
+    python3 react.py --chat <id> --msg <message_id> [<id2> ...] [--emoji 👀]
+    python3 react.py --chat <id> --msg-id <message_id>
     python3 react.py --last --chat <id>          # آخرین پیام آن چت
+    python3 react.py --pending --chat <id>       # چاپ و ریاکشن روی پیام‌های All/solo خوانده‌نشدهٔ ثبت‌نشده
 """
 import argparse, json, os, sys
 from pathlib import Path
@@ -10,27 +12,89 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config as cfg_mod
 from tgclient import TelegramClient, TelegramError
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--chat", type=int, required=True)
-ap.add_argument("--msg", type=int)
-ap.add_argument("--last", action="store_true")
-ap.add_argument("--emoji", default="👀")
-ap.add_argument("--workdir", default="run")
-a = ap.parse_args()
 
-if a.last or not a.msg:
-    rows = [json.loads(l) for l in open(os.path.join(a.workdir, "inbox.jsonl"), encoding="utf-8") if l.strip()]
-    mine = [r for r in rows if r.get("chat_id") == a.chat]
-    if not mine:
-        print("پیامی از این چت نیست"); sys.exit(1)
-    a.msg = mine[-1].get("message_id")
-    if not a.msg:
-        print("این پیام message_id ندارد (پل قدیمی بود؟)"); sys.exit(1)
+def load_reacted(workdir):
+    p = os.path.join(workdir, "reacted.json")
+    if os.path.exists(p):
+        try:
+            return json.loads(open(p, encoding="utf-8").read())
+        except Exception:
+            pass
+    return {}
 
-cfg_mod.load_env()
-token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-try:
-    TelegramClient(token, 0).set_message_reaction(a.chat, a.msg, a.emoji)
-    print(f"✅ ریاکشن {a.emoji} روی پیام {a.msg} در {a.chat}")
-except TelegramError as e:
-    print(f"❌ {e}"); sys.exit(2)
+
+def save_reacted(workdir, data):
+    os.makedirs(workdir, exist_ok=True)
+    p = os.path.join(workdir, "reacted.json")
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(tmp, p)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--chat", type=int, required=True)
+    ap.add_argument("--msg", "--msg-id", dest="msgs", type=int, nargs="+", default=[])
+    ap.add_argument("--last", action="store_true")
+    ap.add_argument("--pending", action="store_true", help="ریاکشن فقط روی پیام‌های خوانده‌نشدهٔ All/solo که هنوز ریاکشن نخورده‌اند")
+    ap.add_argument("--emoji", default="👀")
+    ap.add_argument("--workdir", default="run")
+    a = ap.parse_args()
+
+    msgs = list(a.msgs or [])
+    if a.pending:
+        seen_n = 0
+        sp = os.path.join(a.workdir, "inbox_seen.txt")
+        if os.path.exists(sp):
+            try:
+                seen_n = int(open(sp, encoding="utf-8").read().strip() or 0)
+            except Exception:
+                seen_n = 0
+        reacted = load_reacted(a.workdir)
+        rows = [json.loads(l) for l in open(os.path.join(a.workdir, "inbox.jsonl"), encoding="utf-8") if l.strip()]
+        for idx, r in enumerate(rows, 1):
+            if idx <= seen_n or r.get("chat_id") != a.chat or r.get("from_bot"):
+                continue
+            if r.get("addressed") not in ("all", "solo"):
+                continue
+            mid = r.get("message_id")
+            if mid and f"{a.chat}:{mid}" not in reacted:
+                print(f"  [خوانده شد #{idx} msg_id={mid}] {r.get('text', '')[:120].replace(chr(10), ' ')}")
+                msgs.append(mid)
+    elif a.last or not msgs:
+        rows = [json.loads(l) for l in open(os.path.join(a.workdir, "inbox.jsonl"), encoding="utf-8") if l.strip()]
+        mine = [r for r in rows if r.get("chat_id") == a.chat]
+        if not mine:
+            print("پیامی از این چت نیست")
+            return 1
+        mid = mine[-1].get("message_id")
+        if not mid:
+            print("این پیام message_id ندارد (پل قدیمی بود؟)")
+            return 1
+        msgs = [mid]
+
+    if not msgs:
+        print("پیام تازه‌ای برای ریاکشن نیست.")
+        return 0
+
+    cfg_mod.load_env()
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    cli = TelegramClient(token, 0)
+    reacted = load_reacted(a.workdir)
+    ok_count = 0
+    for mid in msgs:
+        key = f"{a.chat}:{mid}"
+        try:
+            cli.set_message_reaction(a.chat, mid, a.emoji)
+            reacted[key] = a.emoji
+            ok_count += 1
+            print(f"✅ ریاکشن {a.emoji} روی پیام {mid} در {a.chat}")
+        except TelegramError as e:
+            print(f"❌ پیام {mid}: {e}")
+    save_reacted(a.workdir, reacted)
+    return 0 if ok_count == len(msgs) else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

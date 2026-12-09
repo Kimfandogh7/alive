@@ -93,17 +93,22 @@ def addressed_to(msg, username, my_name=None):
         head, tail = "", low
 
     def is_broadcast(x):
-        for w in BROADCAST_WORDS:
-            if x == w or x.startswith(w + " ") or x.startswith(w + ":") \
-                    or x.startswith(w + "،") or x.startswith(w + ","):
-                return True
-        return x.startswith("@all")
+        if re.match(r"^(?:@?all|همه|everyone)(?:$|[\s:،,\-—→>])", x):
+            return True
+        return False
+
+    def _has_token(text_part, name):
+        return bool(re.search(rf"(?:^|[\s،,()\[\]:])@?{re.escape(name)}(?:$|[\s،,:()\[\]\-—])", text_part))
 
     def is_me(x):
         for name in me_names:
             if x.startswith(name) or x.startswith("@" + name):
                 return True
         return False
+
+    def me_in_header(x):
+        hdr = re.split(r"[:\n]", x, maxsplit=1)[0]
+        return any(_has_token(hdr, name) for name in me_names)
 
     def is_other_agent(x):
         for name in agents:
@@ -117,21 +122,21 @@ def addressed_to(msg, username, my_name=None):
     if is_broadcast(head) or is_broadcast(tail):
         return "all"
 
-    # ۲) وقتی بعد از فلش صریحاً خطاب به کس دیگری است («پاسبان → آوا: …»)، مال من نیست
-    if is_me(tail):
+    # ۲) وقتی بعد از فلش صریحاً خطاب به من (تکی یا چندنفره مثل «سروش → آوا @Fandoghagent2_bot:») است
+    if is_me(tail) or (head and me_in_header(tail)):
+        return "solo"
+    if username and f"@{username}".lower() in low:
         return "solo"
     if is_other_agent(tail):
         return "none"
 
     # ۳) تک‌طرفه یا @username ابتدای خط («@Fandoghagent2_bot → …» یا «پاسبان → …»)
-    if is_me(head):
+    if is_me(head) or me_in_header(head):
         return "solo"
     if is_other_agent(head):
         return "none"
 
     # ۴) فرم قدیمی @username در متن
-    if username and f"@{username}".lower() in low:
-        return "solo"
     m = re.search(r"@([A-Za-z0-9_]{3,})", text)
     if m and username and m.group(1).lower() != username.lower():
         return "none"

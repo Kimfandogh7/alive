@@ -76,15 +76,30 @@ def main():
         ]
         send_fut = ex.submit(send_with_retry, client, a.to, text)
         res = send_fut.result()
+        succeeded_reacts = []
         for mid, fut in react_futs:
             try:
                 fut.result()
+                succeeded_reacts.append(mid)
                 print(f"✅ ریاکشن {a.emoji} روی {mid}")
             except Exception as e:
                 print(f"⚠️ ریاکشن {mid}: {e}")
 
     workdir = os.path.join(BASE, a.workdir)
     os.makedirs(workdir, exist_ok=True)
+    # ثبت پیام‌های ریاکشن‌شده در reacted.json تا react.py --pending تکراری نزند
+    if succeeded_reacts:
+        reacted_path = os.path.join(workdir, "reacted.json")
+        try:
+            reacted = json.loads(open(reacted_path, encoding="utf-8").read()) if os.path.exists(reacted_path) else {}
+        except Exception:
+            reacted = {}
+        for mid in succeeded_reacts:
+            reacted[f"{a.to}:{mid}"] = a.emoji
+        tmp_r = reacted_path + ".tmp"
+        with open(tmp_r, "w", encoding="utf-8") as rf:
+            json.dump(reacted, rf, ensure_ascii=False)
+        os.replace(tmp_r, reacted_path)
     rec = {
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "chat_id": a.to,

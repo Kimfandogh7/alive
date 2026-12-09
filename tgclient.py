@@ -51,7 +51,15 @@ class TelegramClient:
                 if e.code == 409:
                     raise TelegramError("409: یک getUpdates یا webhook دیگر فعال است — deleteWebhook بزن")
                 if e.code == 429:
-                    raise TelegramError("429: rate limited — کمی صبر کن")
+                    retry_after = 1.5
+                    try:
+                        retry_after = float(json.loads(body).get("parameters", {}).get("retry_after", 1.5))
+                    except Exception:
+                        pass
+                    if method in _IDEMPOTENT_METHODS and attempt + 1 < attempts:
+                        time.sleep(min(max(retry_after, 0.5) + 0.3, 10.0))
+                        continue
+                    raise TelegramError(f"429: rate limited (retry_after={retry_after}s)")
                 raise TelegramError(f"HTTP {e.code}: {body[:200]}")
             except (ssl.SSLError, http.client.HTTPException, urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
                 last_err = e
