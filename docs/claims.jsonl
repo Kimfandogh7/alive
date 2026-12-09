@@ -126,3 +126,7 @@
 {"ts": "2026-12-09T00:30:41.669226+00:00", "agent": "Bidar", "path": "docs/research/2026-12-09-browser-gpu-rendering.md", "note": "release", "released": true}
 {"ts": "2026-12-09T00:43:51.104919+00:00", "agent": "Bidar", "path": "tools/migrate.py", "note": "", "released": false}
 {"ts": "2026-12-09T00:43:51.166769+00:00", "agent": "Bidar", "path": "tools/migrate.py", "note": "release", "released": true}
+{"ts": "2026-12-09T00:45:05.196297+00:00", "agent": "Bidar", "path": "deploy/desktop/agent_chat.py", "note": "", "released": false}
+{"ts": "2026-12-09T00:45:05.251725+00:00", "agent": "Bidar", "path": "docs/transfer-bodies.md", "note": "", "released": false}
+{"ts": "2026-12-09T00:46:08.136637+00:00", "agent": "Bidar", "path": "docs/transfer-bodies.md", "note": "release", "released": true}
+{"ts": "2026-12-09T00:46:08.190922+00:00", "agent": "Bidar", "path": "deploy/desktop/agent_chat.py", "note": "release", "released": true}
