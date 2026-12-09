@@ -39,7 +39,8 @@ def run_tests():
         ("All\nتست", "all"),
         ("پاسبان → All: سلام", "all"),
         ("مالک → @Pinterest_dlBot: فقط سروش", "none"),
-        ("تست آزاد", "all"),
+        ("تست آزاد", "none"),
+        ("All: سلام", "all"),
     ]
     for txt, exp in cases:
         got = bridge.addressed_to({"text": txt}, "Fandoghagent2_bot", "پاسبان")
