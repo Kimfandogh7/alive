@@ -78,6 +78,9 @@ def main():
     ws, url = pick(a.url.replace("https://", ""), a.exact)
     print("صفحه:", url, flush=True)
     c = C(ws)
+    if a.keep_working:
+        keep_working(c)
+        time.sleep(1.0)
     # Page.enable و Runtime.enable لازم نیستند و روی صفحهٔ شلوغ پاسخ نمی‌دهند.
     # فوکوس روی کادر ورودی
     ok = c.js("""(()=>{const t=document.querySelector('textarea');if(!t)return 'no-textarea';
@@ -113,8 +116,7 @@ KEEP_WORKING_JS = r"""(()=>{
 
 
 def keep_working(c):
-    """یک کلیکِ واقعی (با حرکتِ ماوس) روی «Keep working». درس ۳۷: نقطهٔ تصادفی درونِ کادر."""
-    import random
+    """کلیکِ مستقیم روی دکمهٔ «Keep working / ادامه کار» در مرکزِ دکمه."""
     hit = c.js(KEEP_WORKING_JS)
     print("دکمهٔ keep-working:", hit, flush=True)
     if hit == "not-found":
@@ -126,16 +128,15 @@ def keep_working(c):
       return {x:r.x,y:r.y,w:r.width,h:r.height};})()""")
     if not box or box.get("w", 0) <= 0:
         return False
-    m = 0.15
-    x = box["x"] + box["w"] * (m + random.random() * (1 - 2 * m))
-    y = box["y"] + box["h"] * (m + random.random() * (1 - 2 * m))
+    x = box["x"] + box["w"] * 0.5
+    y = box["y"] + box["h"] * 0.5
     for typ in ("mouseMoved", "mousePressed", "mouseReleased"):
         p = {"x": x, "y": y}
         if typ != "mouseMoved":
             p.update({"button": "left", "clickCount": 1})
         c.call("Input.dispatchMouseEvent", type=typ, **p)
-        time.sleep(0.12)
-    print("کلیکِ واقعی روی", hit, "→", round(x), round(y), flush=True)
+        time.sleep(0.1)
+    print("کلیک روی", hit, "→", round(x), round(y), flush=True)
     return True
 
 

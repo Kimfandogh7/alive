@@ -62,7 +62,7 @@ def inspect_cdp_tabs(click_keep_working=False, seen_walls=None):
             probe = c.js("""(() => {
               const body = (document.body && document.body.innerText || '').slice(0, 4000);
               const hasTextarea = !!document.querySelector('textarea');
-              const hasKeep = /keep\\s*working/i.test(body);
+              const hasKeep = /keep\s*working|ادامه\s*کار/i.test(body);
               const hasWall = /verify you are human|cloudflare|recaptcha|sign in to continue/i.test(body)
                 || !!document.querySelector('iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"]');
               return {hasTextarea, hasKeep, hasWall};
