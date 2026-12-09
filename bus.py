@@ -30,39 +30,48 @@ FILE = "bus/messages.jsonl"
 MAX_HOP = 6
 
 
-def sh(args, cwd=REPO, check=True):
-    r = subprocess.run(args, cwd=str(cwd), capture_output=True, text=True)
+def sh(args, cwd=REPO, check=True, env=None):
+    r = subprocess.run(args, cwd=str(cwd), capture_output=True, text=True, env=env)
     if check and r.returncode != 0:
         raise RuntimeError(f"{' '.join(args)}\n{(r.stderr or r.stdout).strip()[:400]}")
     return r
 
 
-def git(*args, check=True):
-    return sh(["git", *args], check=check)
+def git(*args, check=True, env=None):
+    return sh(["git", *args], check=check, env=env)
 
 
-def remote_url_with_token():
-    """اگر .env توکن دارد، URL موقت با توکن بساز (مثل publish.sh)."""
+def _gh_token():
+    tok = (os.environ.get("GH_TOKEN") or "").strip().strip("\"'")
+    if tok:
+        return tok
     env = HERE / ".env"
-    tok = ""
     if env.exists():
-        for line in env.read_text().splitlines():
-            if line.startswith("GH_TOKEN="):
-                tok = line.split("=", 1)[1].strip()
-    base = REMOTE
+        for line in env.read_text(encoding="utf-8", errors="ignore").splitlines():
+            s = line.strip()
+            if s.startswith("GH_TOKEN="):
+                return s.split("=", 1)[1].strip().strip("\"'")
+    return ""
+
+
+def _git_auth():
+    """آرگومان و env امن برای احراز گیت — بدون لو دادن توکن در cmdline یا .git/config."""
+    tok = _gh_token()
     if not tok:
-        return base
-    return f"https://x-access-token:{tok}@github.com/Kimfandogh7/alive.git"
+        return [], None
+    env = os.environ.copy()
+    env["_BUS_GH_TOKEN"] = tok
+    helper = '!f() { echo username=x-access-token; echo password="$_BUS_GH_TOKEN"; }; f'
+    return ["-c", f"credential.helper={helper}"], env
 
 
 def auth_fetch():
-    """fetch با توکن — وگرنه روی ریپوی خصوصی بی‌صدا شکست می‌خورد."""
-    url = remote_url_with_token()
-    git("remote", "set-url", "origin", url, check=False)
-    r = git("fetch", "origin", "+refs/heads/" + BRANCH + ":refs/remotes/origin/" + BRANCH,
-            "--prune", check=False)
+    """fetch امن با credential.helper موقت — توکن در .git/config یا argv نمی‌ماند."""
+    auth_args, env = _git_auth()
     git("remote", "set-url", "origin", REMOTE, check=False)
-    return r
+    return git(*auth_args, "fetch", "origin",
+               "+refs/heads/" + BRANCH + ":refs/remotes/origin/" + BRANCH,
+               "--prune", check=False, env=env)
 
 
 def ensure_repo():
@@ -70,8 +79,9 @@ def ensure_repo():
     if (REPO / ".git").exists():
         return
     REPO.parent.mkdir(parents=True, exist_ok=True)
-    url = remote_url_with_token()
-    r = subprocess.run(["git", "clone", url, str(REPO)], capture_output=True, text=True)
+    auth_args, env = _git_auth()
+    r = subprocess.run(["git", *auth_args, "clone", REMOTE, str(REPO)],
+                       capture_output=True, text=True, env=env)
     if r.returncode != 0:
         raise SystemExit(f"❌ کلون اتوبوس نشد: {(r.stderr or r.stdout).strip()[:300]}")
 
@@ -142,10 +152,8 @@ def post(sender, text, ref="", hop=0, mirror=False):
         git("add", FILE)
         git("-c", "user.email=bus@local", "-c", "user.name=bus",
             "commit", "-q", "-m", f"bus: {sender} → {text[:40]}", check=False)
-        url = remote_url_with_token()
-        git("remote", "set-url", "origin", url, check=False)
-        r = git("push", "origin", f"{BRANCH}:{BRANCH}", check=False)
-        git("remote", "set-url", "origin", "https://github.com/Kimfandogh7/alive.git", check=False)
+        auth_args, env = _git_auth()
+        r = git(*auth_args, "push", "origin", f"{BRANCH}:{BRANCH}", check=False, env=env)
         if r.returncode == 0:
             return rec
         print(f"… push ناموفق (تلاش {attempt + 1}) — sync دوباره", flush=True)
