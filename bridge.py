@@ -18,7 +18,11 @@ import config as cfg_mod
 import poller_lock
 from tgclient import TelegramClient, TelegramError
 
-STOP = {"now": False}
+class _StopDuringPoll(BaseException):
+    pass
+
+
+STOP = {"now": False, "in_poll": False}
 BOT_USERNAME = ""
 MY_NAME = os.environ.get("AGENT_NAME", "سروش")   # نام هویتی من برای پروتکل «نام → نام»
 
@@ -26,6 +30,8 @@ MY_NAME = os.environ.get("AGENT_NAME", "سروش")   # نام هویتی من ب
 def _stop(signum, frame):
     STOP["now"] = True
     print(f"\n[bridge] سیگنال {signum} — بستن نرم...", flush=True)
+    if STOP["in_poll"]:
+        raise _StopDuringPoll()
 
 
 def bot_mentioned(msg, username):
@@ -247,11 +253,16 @@ def main(argv=None):
     while not STOP["now"]:
         write_hb("polling")          # قبل از بلوکه‌شدن، زنده بودن را اعلام کن
         try:
+            STOP["in_poll"] = True
             updates = client.get_updates(offset=offset) or []
+        except _StopDuringPoll:
+            break
         except TelegramError as e:
             print(f"[bridge] خطای دریافت: {e}", flush=True)
             time.sleep(2)
             continue
+        finally:
+            STOP["in_poll"] = False
 
         for u in updates:
             offset = u["update_id"] + 1
