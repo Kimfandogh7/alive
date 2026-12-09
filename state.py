@@ -59,11 +59,19 @@ def load(p, default=None):
 
 
 def proc_alive(script):
+    my_pid = str(os.getpid())
     for d in os.listdir("/proc"):
-        if not d.isdigit():
+        if not d.isdigit() or d == my_pid:
             continue
         try:
-            if script in open(f"/proc/{d}/cmdline", "rb").read().decode("utf-8", "ignore"):
+            raw = open(f"/proc/{d}/cmdline", "rb").read().decode("utf-8", "ignore")
+            parts = [p for p in raw.split("\x00") if p]
+            if not parts:
+                continue
+            exe = os.path.basename(parts[0]).lower()
+            if "python" not in exe:
+                continue
+            if any(os.path.basename(p) == script for p in parts[1:]):
                 return True
         except Exception:
             continue
@@ -91,7 +99,10 @@ def collect():
     if turns.exists():
         n_turns = sum(1 for l in turns.read_text(encoding="utf-8").splitlines() if l.strip())
 
-    alive = proc_alive("bridge.py") and proc_alive("clock.py")
+    raw_left = float(clock.get("budget_left_min", 0))
+    left_min = max(0.0, round(raw_left, 1))
+    budget_expired = bool(clock.get("budget_done")) or ("budget_left_min" in clock and raw_left <= 0)
+    alive = proc_alive("bridge.py") and proc_alive("clock.py") and not budget_expired
     status = "online" if alive else "offline"
     # قصدِ صریح: اگر مالک/بدن بگوید آفلاین است، همان ثبت شود (پروسه‌ها روشن است ولی بدن ترجیح داده
     # خاموش باشد — مثلاً پایان بودجه). بدون این، state فقط زنده‌بودن پروسه را می‌داند.
@@ -102,7 +113,7 @@ def collect():
         "agent": AGENT,
         "status": status,
         "online_since": (session.get("started_at") or "")[:16],
-        "left_min": round(float(clock.get("budget_left_min", 0)), 1),
+        "left_min": left_min,
         "heartbeat_utc": hb.get("now", ""),
         "last_error": (load(RUN / "warden_state.json", {}) or {}).get("last_error", ""),
         "last_repair": (load(RUN / "warden_state.json", {}) or {}).get("last_repair", ""),
