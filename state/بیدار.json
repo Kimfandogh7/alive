@@ -1,14 +1,14 @@
 {
   "agent": "بیدار",
-  "status": "online",
+  "status": "offline",
   "online_since": "2026-12-08T19:32",
-  "left_min": 8.2,
-  "heartbeat_utc": "2026-12-09T00:23:11+00:00",
+  "left_min": 7.4,
+  "heartbeat_utc": "2026-12-09T00:24:06+00:00",
   "last_error": "2026-12-08T16:26:14+00:00 · heartbeat 560s کهنه ولی پروسه زنده — ری‌استارت",
   "last_repair": "2026-12-08T23:17:54+00:00 · heartbeat 333s کهنه ولی پروسه زنده — ری‌استارت",
   "message_id": 12,
   "offset": 236936978,
-  "turns": 106,
-  "git_head": "d18100f",
-  "updated_utc": "2026-12-09T00:23:53+00:00"
+  "turns": 107,
+  "git_head": "df823d7",
+  "updated_utc": "2026-12-09T00:24:57+00:00"
 }
