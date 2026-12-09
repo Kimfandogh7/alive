@@ -203,9 +203,26 @@ class TelegramClient:
     def download(self, file_path, dest):
         url = f"https://api.telegram.org/file/bot{self.token}/{file_path}"
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        with urllib.request.urlopen(url, timeout=180) as r, open(dest, "wb") as f:
-            shutil.copyfileobj(r, f)
-        return os.path.getsize(dest)
+        tmp = dest + ".tmp"
+        last_err = None
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(url, timeout=180) as r, open(tmp, "wb") as f:
+                    shutil.copyfileobj(r, f)
+                os.replace(tmp, dest)
+                return os.path.getsize(dest)
+            except (ssl.SSLError, http.client.HTTPException, urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+                last_err = e
+                if os.path.exists(tmp):
+                    try:
+                        os.remove(tmp)
+                    except OSError:
+                        pass
+                if attempt < 2:
+                    time.sleep(0.5 * (3 ** attempt))
+                    continue
+                raise TelegramError(f"network: {e}")
+        raise TelegramError(f"network: {last_err}")
 
     def set_message_reaction(self, chat_id, message_id, emoji="👀", big=False):
         """ریاکشن روی پیام — نشانهٔ «خواندم»."""
