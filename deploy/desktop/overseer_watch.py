@@ -59,12 +59,19 @@ def inspect_cdp_tabs(click_keep_working=False, seen_walls=None):
             continue
         try:
             c = agent_chat.C(ws_url)
-            probe = c.js("""(() => {
-              const body = (document.body && document.body.innerText || '').slice(0, 4000);
+            probe = c.js(r"""(() => {
+              const btns = Array.from(document.querySelectorAll('button, a, div[role=button], span'));
+              const hasKeep = btns.some(e => {
+                const t = (e.innerText || '').trim();
+                const r = e.getBoundingClientRect();
+                return r.width > 0 && t.length < 40 && /keep\s*working|ادامه\s*کار/i.test(t);
+              });
               const hasTextarea = !!document.querySelector('textarea');
-              const hasKeep = /keep\s*working|ادامه\s*کار/i.test(body);
-              const hasWall = /verify you are human|cloudflare|recaptcha|sign in to continue/i.test(body)
-                || !!document.querySelector('iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha"]');
+              const iframes = Array.from(document.querySelectorAll('iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha/api2/anchor"], iframe[src*="recaptcha/enterprise/anchor"]'));
+              const hasWall = iframes.some(f => {
+                const r = f.getBoundingClientRect();
+                return r.width > 40 && r.height > 20;
+              });
               return {hasTextarea, hasKeep, hasWall};
             })()""") or {}
             if probe.get("hasKeep") and click_keep_working:
