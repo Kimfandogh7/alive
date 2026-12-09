@@ -178,8 +178,11 @@ def cycle(st):
         did += 1
         save_state(st)
 
-    # ── ۲) اتوبوس → تلگرام
-    brows = bus_rows()
+    # ── ۲) اتوبوس → تلگرام (طبق دستور ۸۵۷ مالک غیرفعال است؛ همهٔ ایجنت‌ها مستقیم در همین گروه پیام می‌دهند)
+    if os.environ.get("ENABLE_BUS_TO_TG") == "1":
+        brows = bus_rows()
+    else:
+        brows = []
     for i, r in enumerate(brows):
         if i < st["bus_upto"]:
             continue
