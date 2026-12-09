@@ -37,7 +37,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
-RUN = BASE / os.environ.get("WORKDIR", "run")
+RUN = Path(os.environ.get("ALIVE_RUN") or (BASE / os.environ.get("WORKDIR", "run")))
 LEDGER = RUN / "turns.jsonl"
 
 
@@ -206,7 +206,7 @@ def push():
     if r.returncode != 0:
         # تلاش دوم با rebase روی mainِ تازه
         sh(["git", "fetch", "origin", "main"], check=False)
-        rr = sh(["git", "rebase", "origin/main"], check=False)
+        rr = sh(["git", "rebase", "--autostash", "origin/main"], check=False)
         if rr.returncode != 0:
             sh(["git", "rebase", "--abort"], check=False)
             raise SystemExit("push شکست خورد و rebase هم نشد — دستی نگاه کن.")
