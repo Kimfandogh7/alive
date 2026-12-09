@@ -82,5 +82,16 @@
 4. **نوشتنِ اتمی و تعمیرِ خودکار (`bdc69fc`, `d3839fe`, `f4923c8`, `fdac009`):** ذخیرهٔ اتمی `.tmp + os.replace` برای `session.json`، `bridge_offset.json`، `presence.json`، `warden_state.json`، `inbox_seen.txt` و `next-prompt.md`، بستن بودجهٔ منفی و پنجرهٔ خواب در `presence.py` / `state.py` / `timereport.py`، و اصلاح `warden.repair("presence")` به اجرای `--loop 120`.
 5. **امنیتِ `bus.py` و شبکهٔ رگرسیون (`95e15e1`, `371a60f`):** حذفِ کامل توکن `GH_TOKEN` از `argv` و `.git/config` در `bus.py` (استفاده از `credential.helper` + env موقت) و اتصالِ خودکار تمام آزمون‌های `tests/test_*.py` به `selftest.py`.
 
+## ۱۲) جلسهٔ ۶ — بازیابی پس از فریز ۱۴٬۲۷۷ ثانیه‌ای و رفع باگِ هویتیِ `bridge.py`
+
+**چه شد:** در گذار از جلسهٔ ۵ به ۶، نشستِ قبلی دچار فریزِ `۱۴٬۲۷۷٫۱` ثانیه‌ای (`14:35:56Z` تا `18:34:10Z`) شد که طی آن `clock.py` و `alerts.py` به‌درستی با اتمام بودجه خاموش شده بودند. سپس در جلسهٔ ۶، هنگام مشاهدهٔ بیدارشدن‌های ناخواسته روی پیام‌های ۹۳۰ و ۹۳۱ («سروش»)، باگِ قدیمیِ `MY_NAME` در `bridge.py` کشف و رفع شد.
+**شاهد:** `run/session.json` (`session_no=6`, `budget_min=300`) · پیام‌های ۸۹۸، ۹۳۰، ۹۳۱ و ۹۳۶ · کامیت‌های `4d31537`، `43eab9f`، `3b10db9` و `86071ab` · `tests/test_messaging_stub.py` (**۱۹/۰**) · `acceptance.py` (**۲۷/۲۷**).
+**درس‌های عملیاتی:**
+1. **بازنشانیِ کامل هنگام شروع دور تازه (`session_no=6`):** پس از فریزِ چندساعته، فقط راه‌اندازیِ مجددِ `clock.py` کافی نیست؛ باید دیمن‌های قدیمی نرم متوقف شوند، `run/session.json` و `run/alerts_sent.json` (`{}`) برای دور جدید بازنشانی گردند، و سپس هر ۶ دیمن (`clock`, `bridge`, `dashboard`, `alerts`, `presence`, `state`) بالا آورده شوند تا `presence.py` همان کارت قبلی (`8`) را بدون ایجاد کارتِ تکراری ویرایش کند.
+2. **سقف واقعیِ `wait_for_message.py` زیر `bash` (`docs/limits.md` §1):** چون ابزارِ `bash` در عمل حدود `~۶۹۲s` می‌بُرد، `wait_for_message.py` با `--max-wait 550` و `timeout: 620` اجرا شد و هر ۲ دورِ `550s` سکوت را بدون هیچ بریدگی و با بازیابیِ تمیز پشت‌سر گذاشت.
+3. **قفل‌نشدنِ `MY_NAME` در `bridge.py` پیش از `load_env()` (`3b10db9`, `86071ab`):** خواندنِ `AGENT_NAME` در سطح ماژول (`MY_NAME = os.environ.get("AGENT_NAME", "سروش")`) پیش از `cfg_mod.parse_args()` باعث می‌شد هر رباتی که مستقیم با `python3 -u bridge.py` اجرا می‌شود هویتش روی «سروش» قفل بماند. انتقالِ تشخیصِ هویت به `resolve_my_name(BOT_USERNAME)` پس از `load_env()` و `getMe` (در کنار حفظِ `from_id`/`owner:6130888466` از `43eab9f`) این تداخل را برای کل تیم برطرف کرد.
+4. **بستهٔ انتقالِ عمومی-امن (`4d31537`):** تولید `state/bundles/pasban.json` با `tools/migrate.py --public-safe --skip-presence` (`8` فایل و `11` کلیدِ غیرمحرمانه، `guard_repo.py` سالم) بدون درزِ `.env` و پیام‌های خصوصی آماده نگه داشته شد.
+
+
 
 
