@@ -37,8 +37,9 @@ git -c user.email="sorush@local" -c user.name="Sorush" commit -q -m "سروش: �
 
 git branch -M main 2>/dev/null || true
 git remote remove origin 2>/dev/null || true
-git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$OWNER/$NAME.git"
-git push -u origin main
+git remote add origin "https://github.com/$OWNER/$NAME.git"
+git push -u "https://x-access-token:$GH_TOKEN@github.com/$OWNER/$NAME.git" main:main
+git branch --set-upstream-to=origin/main main 2>/dev/null || true
 
 echo "✅ تمام: https://github.com/$OWNER/$NAME (خصوصی)"
 echo "   یادآوری: توکن را از تنظیمات گیت‌هاب revoke/rotate کن."

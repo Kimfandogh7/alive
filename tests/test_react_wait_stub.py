@@ -66,6 +66,33 @@ def main():
         finally:
             state.RUN = old_run
 
+    # ۳.۵) bus_mirror.py الگوی «اول ارسال، بعد علامت»: اگر post_bus شکست بخورد tg_upto جلو نمی‌رود
+    import bus_mirror
+    with tempfile.TemporaryDirectory() as td:
+        td_path = Path(td)
+        (td_path / "inbox.jsonl").write_text(
+            json.dumps({"chat_id": bus_mirror.GROUP, "from_bot": False, "text": "تست آینه"}) + "\n",
+            encoding="utf-8",
+        )
+        old_in, old_out, old_st, old_post, old_brows = (
+            bus_mirror.INBOX, bus_mirror.OUTBOX, bus_mirror.STATE, bus_mirror.post_bus, bus_mirror.bus_rows
+        )
+        try:
+            bus_mirror.INBOX = td_path / "inbox.jsonl"
+            bus_mirror.OUTBOX = td_path / "outbox.jsonl"
+            bus_mirror.STATE = td_path / "mirror_state.json"
+            bus_mirror.bus_rows = lambda: []
+            bus_mirror.post_bus = lambda txt: (False, "net err")
+            st_m = {"tg_upto": 0, "bus_upto": 0, "out_upto": 0, "sent": []}
+            bus_mirror.cycle(st_m)
+            check("bus_mirror در شکست ارسال، tg_upto را جلو نمی‌برد (۰ می‌ماند)", st_m["tg_upto"] == 0)
+            bus_mirror.post_bus = lambda txt: (True, "ok")
+            bus_mirror.cycle(st_m)
+            check("bus_mirror پس از ارسال موفق، tg_upto=1 می‌شود", st_m["tg_upto"] == 1)
+        finally:
+            bus_mirror.INBOX, bus_mirror.OUTBOX, bus_mirror.STATE = old_in, old_out, old_st
+            bus_mirror.post_bus, bus_mirror.bus_rows = old_post, old_brows
+
     # ۴) چرخهٔ wait_for_message -> react.py --pending --dry-run در پوشهٔ موقت
     with tempfile.TemporaryDirectory() as td:
         inbox = os.path.join(td, "inbox.jsonl")

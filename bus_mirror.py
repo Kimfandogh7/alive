@@ -21,21 +21,35 @@ import argparse, json, os, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BASE = Path("/home/user/agent_loop")
-RUN = BASE / "run"
+BASE = HERE
+RUN = Path(os.environ.get("ALIVE_RUN") or (BASE / os.environ.get("WORKDIR", "run")))
 INBOX = RUN / "inbox.jsonl"
 OUTBOX = RUN / "outbox.jsonl"
 STATE = RUN / "mirror_state.json"
 BUS_PY = HERE / "bus.py"
 GROUP = -1005894331332
-ME = "سروش"
+
+
+def _agent_name():
+    n = os.environ.get("AGENT_NAME")
+    if n:
+        return n.strip()
+    env_p = BASE / ".env"
+    if env_p.exists():
+        for line in env_p.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.startswith("AGENT_NAME="):
+                return line.split("=", 1)[1].strip().strip("\"' ")
+    return "سروش"
+
+
+ME = _agent_name()
 PREFIX = "[bus]"
 
 
 def load_state():
     if STATE.exists():
         try:
-            return json.loads(STATE.read_text())
+            return json.loads(STATE.read_text(encoding="utf-8"))
         except Exception:
             pass
     return {"tg_upto": 0, "bus_upto": 0, "out_upto": 0, "sent": []}
@@ -43,7 +57,9 @@ def load_state():
 
 def save_state(s):
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(s, ensure_ascii=False))
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, STATE)
 
 
 def inbox_rows():
@@ -122,65 +138,77 @@ def cycle(st):
     did = 0
     already = {norm(r.get("text")) for r in inbox_rows()
                if r.get("chat_id") == GROUP}   # هر متنی که خودش از گروه آمده
-    # ── ۱) تلگرام → اتوبوس
+    # ── ۱) تلگرام → اتوبوس (اول ارسال، فقط در صورت موفقیت پیشبرد شمارنده)
     rows = inbox_rows()
     for i, r in enumerate(rows):
         if i < st["tg_upto"]:
             continue
-        st["tg_upto"] = i + 1
         if r.get("chat_id") != GROUP or r.get("from_bot"):
+            st["tg_upto"] = i + 1
             continue
         text = (r.get("text") or "").strip()
         if not text or text.startswith(PREFIX):
+            st["tg_upto"] = i + 1
             continue
         ok, out = post_bus(f"{text}")
-        if ok:
-            print(f"  → bus: {text[:60]}")
-            did += 1
-            save_state(st)   # بلافاصله ذخیره: اگر پروسه بمیرد، همین پیام دوباره نمی‌رود
+        if not ok:
+            break
+        st["tg_upto"] = i + 1
+        print(f"  → bus: {text[:60]}")
+        did += 1
+        save_state(st)   # بلافاصله ذخیره: اگر پروسه بمیرد، همین پیام دوباره نمی‌رود
 
     # ── ۱.۵) پیام‌های خودم در گروه → اتوبوس (تا تاریخچهٔ کامل شود)
     outs = outbox_rows()
     for i, r in enumerate(outs):
         if i < st.get("out_upto", 0):
             continue
-        st["out_upto"] = i + 1
         if r.get("chat_id") != GROUP:
+            st["out_upto"] = i + 1
             continue
         text = (r.get("text") or "").strip()
         if not text or text.startswith(PREFIX) or PREFIX in text[:8]:
+            st["out_upto"] = i + 1
             continue          # پیامی که خودمان از اتوبوس آینه کردیم، برنگردان
         ok, _ = post_bus(f"{ME}: {text}")
-        if ok:
-            print(f"  → bus (من): {text[:50]}")
-            did += 1
-            save_state(st)
+        if not ok:
+            break
+        st["out_upto"] = i + 1
+        print(f"  → bus (من): {text[:50]}")
+        did += 1
+        save_state(st)
 
     # ── ۲) اتوبوس → تلگرام
     brows = bus_rows()
     for i, r in enumerate(brows):
         if i < st["bus_upto"]:
             continue
-        st["bus_upto"] = i + 1
         if r.get("from") in (ME, "گروه‌تلگرام") or r.get("mirror"):
+            st["bus_upto"] = i + 1
             continue          # پیام خودم یا آینه‌شده → برنگردان (ضدحلقه)
         if "تلگرام" in (r.get("from") or ""):
+            st["bus_upto"] = i + 1
             continue          # آینهٔ ایجنت دیگر از همان گروه → دوباره نفرست
         text = (r.get("text") or "").strip()
         if not text or text.startswith(PREFIX):
+            st["bus_upto"] = i + 1
             continue
         if norm(text) in already:
+            st["bus_upto"] = i + 1
             continue          # همین متن قبلاً در گروه بود → تکرار ممنوع (ضدحلقه)
         sent_texts = st.setdefault("sent", [])
         if norm(text) in sent_texts:
+            st["bus_upto"] = i + 1
             continue
         ok, out = send_tg(f"{PREFIX} {r.get('from')}: {text}")
-        if ok:
-            sent_texts.append(norm(text))
-            st["sent"] = sent_texts[-300:]
-            save_state(st)   # قبل از پیام بعدی؛ ارسال‌شده دوباره نمی‌رود
-            print(f"  → تلگرام: {r.get('from')}: {text[:60]}")
-            did += 1
+        if not ok:
+            break
+        st["bus_upto"] = i + 1
+        sent_texts.append(norm(text))
+        st["sent"] = sent_texts[-300:]
+        save_state(st)   # قبل از پیام بعدی؛ ارسال‌شده دوباره نمی‌رود
+        print(f"  → تلگرام: {r.get('from')}: {text[:60]}")
+        did += 1
     save_state(st)
     return did
 
