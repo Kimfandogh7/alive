@@ -90,7 +90,7 @@ def ensure_chrome():
             time.sleep(2)
         if pgrep("opt/google/chrome/chrome"):
             return
-        use, prof = official, f"{RUN}/profile_official"
+        use, prof = official, "/var/tmp/profile_real"
     else:
         if pgrep("chrome-linux64/chrome") or pgrep("opt/google/chrome/chrome"):
             return
@@ -99,6 +99,13 @@ def ensure_chrome():
         log("مرورگری نیست — `python3 -m playwright install chromium` لازم است")
         return
     Path(prof).mkdir(parents=True, exist_ok=True)
+    for _sf in ("SingletonLock", "SingletonCookie", "SingletonSocket"):
+        _sp = Path(prof) / _sf
+        if _sp.is_symlink() or _sp.exists():
+            try:
+                _sp.unlink()
+            except Exception:
+                pass
     pref = Path(prof) / "Default" / "Preferences"
     if pref.exists():
         try:
@@ -112,7 +119,7 @@ def ensure_chrome():
             pass
     log(f"مرورگر مرده — بالا می‌آورم ({use})")
     subprocess.Popen(
-        f"setsid nohup env DISPLAY=:99 LP_NUM_THREADS=2 {use} --no-sandbox --disable-dev-shm-usage "
+        f"setsid nohup env HOME=/var/tmp/chrome_home DISPLAY=:99 LP_NUM_THREADS=2 {use} --no-sandbox --disable-dev-shm-usage "
         f"--no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-crash-restore-bubble "
         f"--safebrowsing-disable-auto-update --disable-component-update --disk-cache-dir=/var/tmp/chrome_cache --disk-cache-size=33554432 "
         f"--window-position=0,0 --window-size=1150,690 --force-device-scale-factor=1 "
