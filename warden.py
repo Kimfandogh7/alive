@@ -233,15 +233,18 @@ def check_budget(problems, heal):
     if not clock:
         problems.append(("clock.json نیست", "ساعت بالا نیست"))
         return
+    c_age = age_s(RUN / "clock.json")
+    if c_age is not None and c_age > 60:
+        return
     left = float(clock.get("budget_left_min", 0))
-    # باگ واقعی (ریویو پاسبان): آستانه‌ها باید از تنگ‌ترین شروع شوند،
-    # وگرنه با break روی ۱۰، هشدارهای ۵ و ۲ هرگز فعال نمی‌شدند.
-    for step in sorted(BUDGET_STEPS):
-        if left <= step:
-            problems.append((f"budget<{step}",
-                             f"⏳ بودجه: {left:.1f} دقیقه مانده — کمتر از {step}"))
-            break
-    if left <= 0:
+    # فقط وقتی بودجه مثبت است و در پنجرهٔ واقعی همان پله هستیم هشدار بده (نه بعد از خواب طولانی)
+    if left > 0:
+        for step in sorted(BUDGET_STEPS):
+            if left <= step and left >= step - 3.0:
+                problems.append((f"budget<{step}",
+                                 f"⏳ بودجه: {left:.1f} دقیقه مانده — کمتر از {step}"))
+                break
+    elif left >= -3.0:
         problems.append(("budget-end", "⛔ بودجه تمام شد — حلقه باید بسته شود"))
 
 

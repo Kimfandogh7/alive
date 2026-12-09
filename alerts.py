@@ -67,6 +67,11 @@ def main():
             time.sleep(5)
             continue
         left = c.get("budget_left_s", 1e9)
+        sess_id = c.get("session_started_at", "")
+        if sess_id and sent.get("_session") != sess_id:
+            sent = {"_session": sess_id}
+            save_state(sent)
+            print(f"[alerts] سشن تازه تشخیص داده شد ({sess_id}) — ریست وضعیت هشدارها", flush=True)
         if c.get("budget_done") or left <= 0:
             print(f"[alerts] بودجه تمام یا در خواب منقضی شده (left={left:.1f}s) — بدون هشدار دیرهنگام؛ خروج", flush=True)
             return 0

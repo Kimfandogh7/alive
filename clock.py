@@ -121,7 +121,17 @@ def main(argv=None):
         })
 
         if left <= 0:
-            print(f"[clock] بودجهٔ {budget_min:g} دقیقه تمام شد — توقف.", flush=True)
+            print(f"[clock] بودجهٔ {budget_min:g} دقیقه تمام شد — ثبت وضعیت آفلاین روی کارت و توقف.", flush=True)
+            try:
+                import subprocess
+                subprocess.run(
+                    [sys.executable, os.path.join(BASE, "presence.py"), "--offline", "--update"],
+                    env={**os.environ, "ALIVE_RUN": workdir},
+                    timeout=15,
+                    check=False,
+                )
+            except Exception as e:
+                print(f"[clock] خطا در آفلاین‌کردن کارت: {e}", flush=True)
             return 0
 
         prev_mono, prev_wall = mono, wall
