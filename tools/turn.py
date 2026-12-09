@@ -304,11 +304,20 @@ def main(argv=None):
     record(payload)
 
     if a.mark_upto > 0:
-        (RUN / "inbox_seen.txt").write_text(str(a.mark_upto), encoding="utf-8")
+        # مثلِ inbox.py: اتمی (.tmp + replace) و سقفِ واقعیِ inbox — نه عددِ خام.
+        total = 0
+        if (RUN / "inbox.jsonl").exists():
+            total = sum(1 for l in (RUN / "inbox.jsonl").read_text(encoding="utf-8").splitlines() if l.strip())
+        n = min(a.mark_upto, total)
+        tmp_seen = RUN / "inbox_seen.txt.tmp"
+        tmp_seen.write_text(str(n), encoding="utf-8")
+        os.replace(tmp_seen, RUN / "inbox_seen.txt")
 
     # پرامپتِ بدنِ بعدی: وضعیت واقعی مخزن + کارهای باز — نه تکرار کردنِ پیام‌ها.
     np_path = RUN / "next-prompt.md"
-    np_path.write_text(render_next_prompt(did, a), encoding="utf-8")
+    tmp_np = RUN / "next-prompt.md.tmp"
+    tmp_np.write_text(render_next_prompt(did, a), encoding="utf-8")
+    os.replace(tmp_np, np_path)
 
     # state فقط وقتی بعد از کامیت تازه شود که کامیتی نبوده (وگرنه گیت کثیف می‌ماند).
     if not a.no_state and not committed:
