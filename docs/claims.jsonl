@@ -124,3 +124,5 @@
 {"ts": "2026-12-09T00:23:21.355742+00:00", "agent": "آوا", "path": "docs/timeline.md", "note": "release", "released": true}
 {"ts": "2026-12-09T00:30:41.602912+00:00", "agent": "Bidar", "path": "docs/research/2026-12-09-browser-gpu-rendering.md", "note": "", "released": false}
 {"ts": "2026-12-09T00:30:41.669226+00:00", "agent": "Bidar", "path": "docs/research/2026-12-09-browser-gpu-rendering.md", "note": "release", "released": true}
+{"ts": "2026-12-09T00:43:51.104919+00:00", "agent": "Bidar", "path": "tools/migrate.py", "note": "", "released": false}
+{"ts": "2026-12-09T00:43:51.166769+00:00", "agent": "Bidar", "path": "tools/migrate.py", "note": "release", "released": true}
