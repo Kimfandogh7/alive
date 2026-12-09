@@ -47,6 +47,13 @@ def load(p, default=None):
         return default
 
 
+def save_state(st):
+    RUN.mkdir(parents=True, exist_ok=True)
+    tmp = STATE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, STATE)
+
+
 def age_s(path):
     p = Path(path)
     if not p.exists():
@@ -97,7 +104,7 @@ def notify(text, key, quiet=False):
     if ok:
         st["sent"] = sent
         st["sent"][key] = time.time()
-        STATE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+        save_state(st)
     elif quiet:
         log(f"(quiet) {text[:80]}")
     return ok
@@ -121,7 +128,7 @@ def _repair_allowed(kind):
     hist.append(now_ts)
     rep[kind] = hist
     st["repairs"] = rep
-    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+    save_state(st)
     return True
 
 
@@ -136,7 +143,7 @@ def repair(kind, why):
     st.setdefault("last_error", "")
     st["last_repair"] = f"{stamp} · {why}"
     st["last_repair_at"] = stamp
-    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+    save_state(st)
 
     if kind in ("clock.py", "bridge.py", "dashboard.py", "alerts.py"):
         sup = BASE / "supervise_agent.sh"
@@ -168,8 +175,18 @@ def repair(kind, why):
     if kind == "presence":
         pr = BASE / "presence.py"
         if pr.exists():
+            pres = load(RUN / "presence.json", {}) or {}
+            chat = pres.get("chat") or os.environ.get("CHANNEL_ID", "")
             env = {**os.environ, "ALIVE_RUN": str(RUN), "AGENT_NAME": AGENTNAME()}
-            subprocess.Popen(["python3", str(pr), "--send"], start_new_session=True,
+            for k in ("AGENT_BIO", "AGENT_PROJECT"):
+                if os.environ.get(k):
+                    env[k] = os.environ[k]
+            cmd = [sys.executable, "-u", str(pr)]
+            if chat:
+                cmd += ["--chat", str(chat), "--loop", "120"]
+            else:
+                cmd += ["--send"]
+            subprocess.Popen(cmd, start_new_session=True,
                              env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return True
     if kind.startswith("stale-"):
@@ -372,8 +389,7 @@ def check_stale(problems, heal):
 
 def check_processes(problems, heal):
     for script in ("clock.py", "bridge.py"):
-        alive = any(script in _cmd(p) for p in os.listdir("/proc") if p.isdigit())
-        if not alive:
+        if _proc_pid(script) is None:
             problems.append((f"dead-{script}", f"💀 {script} مرده است"))
             if heal:
                 repair(script, f"{script} مرده بود — بالا آوردم")
