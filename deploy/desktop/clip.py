@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""clip.py — گذاشتنِ متن در کلیپ‌بورد X (بدون xclip) و چسباندن با Ctrl+V.
+
+چرا: تایپِ مستقیم با xdotool روی صفحهٔ شلوغِ ارنا گاربل می‌شود و متنِ فارسی
+(چندبایتی) هم اصلاً تایپ نمی‌شود. کلیپ‌بورد هر دو را حل می‌کند.
+
+اجرا:
+  python3 clip.py --file /tmp/x.txt            # فقط در کلیپ‌بورد می‌گذارد (تا Ctrl+C بعدی)
+  python3 clip.py --file /tmp/x.txt --paste    # می‌گذارد و Ctrl+V می‌زند
+  python3 clip.py --text "سلام" --paste
+"""
+import argparse
+import os
+import sys
+import threading
+import time
+
+os.environ.setdefault("DISPLAY", ":99")
+
+from Xlib import X, Xatom, display  # noqa: E402
+
+
+def serve(text, seconds=25):
+    d = display.Display()
+    root = d.screen().root
+    CLIPBOARD = d.intern_atom("CLIPBOARD")
+    UTF8 = d.intern_atom("UTF8_STRING")
+    TARGETS = d.intern_atom("TARGETS")
+    INCR = d.intern_atom("INCR")
+    win = root.create_window(0, 0, 1, 1, 0, d.screen().root_depth,
+                             X.InputOutput, X.CopyFromParent)
+    win.set_selection_owner(CLIPBOARD, X.CurrentTime)
+    d.flush()
+    end = time.time() + seconds
+    while time.time() < end:
+        while d.pending_events():
+            e = d.next_event()
+            if e.type == X.SelectionRequest:
+                prop = e.property if e.property != X.NONE else e.target
+                if e.target == TARGETS:
+                    win.change_property(prop, Xatom.ATOM, 32,
+                                        [UTF8, Xatom.STRING, TARGETS])
+                elif e.target in (UTF8, Xatom.STRING):
+                    win.change_property(prop, e.target, 8, text.encode("utf-8"))
+                elif e.target == INCR:
+                    continue
+                else:
+                    win.change_property(prop, Xatom.STRING, 8, b"")
+                ev = e
+                ev.property = prop
+                win.send_event(ev, event_mask=0)
+                d.flush()
+            elif e.type == X.SelectionClear:
+                return
+        time.sleep(0.05)
+    d.close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--file")
+    ap.add_argument("--text")
+    ap.add_argument("--paste", action="store_true")
+    ap.add_argument("--hold", type=float, default=20)
+    a = ap.parse_args()
+    text = a.text if a.text is not None else open(a.file, encoding="utf-8").read()
+    t = threading.Thread(target=serve, args=(text, a.hold), daemon=True)
+    t.start()
+    time.sleep(1.0)
+    print(f"کلیپ‌بورد آماده · {len(text)} کاراکتر", flush=True)
+    if a.paste:
+        os.system("xdotool key --clearmodifiers ctrl+v")
+        print("Ctrl+V زده شد", flush=True)
+    t.join(timeout=a.hold + 1)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
