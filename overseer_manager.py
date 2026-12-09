@@ -26,6 +26,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE))
+try:
+    import config as cfg_mod
+    cfg_mod.load_env()
+except Exception:
+    pass
 
 WAKE_PROMPT = (
     "بدون نوشتن هیچ متن پایانی در چت وب Arena، بلافاصله در ابزار bash (با timeout: 620) "
@@ -360,11 +366,14 @@ def inspect_and_cross_heal_fleet(workdir: Path):
             try:
                 data = json.loads(f.read_text(encoding="utf-8"))
                 fleet[f.stem] = {
-                    "online": data.get("online"),
-                    "updated_at": data.get("updated_at"),
-                    "budget_left_min": (data.get("clock") or {}).get("budget_left_min"),
-                    "bridge_phase": (data.get("bridge") or {}).get("phase"),
-                    "presence_msg_id": (data.get("presence") or {}).get("message_id"),
+                    "online": data.get("status") == "online" or bool(data.get("online")),
+                    "status": data.get("status"),
+                    "updated_at": data.get("updated_utc") or data.get("updated_at"),
+                    "heartbeat_utc": data.get("heartbeat_utc"),
+                    "budget_left_min": data.get("left_min") if data.get("left_min") is not None else (data.get("clock") or {}).get("budget_left_min"),
+                    "presence_msg_id": data.get("message_id") or (data.get("presence") or {}).get("message_id"),
+                    "offset": data.get("offset"),
+                    "git_head": data.get("git_head"),
                 }
             except Exception:
                 pass
