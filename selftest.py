@@ -84,7 +84,18 @@ def main():
     add(BAD if truncated else OK, "دفترهای فقط-افزودنی",
         f"مشکوک به بریدن: {truncated}" if truncated else "")
 
-    # ۷) SKIP ها — نیاز به محیط زنده
+    # ۷) آزمون‌های stub بدون شبکه در tests/test_*.py
+    test_files = sorted(glob.glob("tests/test_*.py"))
+    if test_files:
+        bad_tests = []
+        for tf in test_files:
+            r = run(f"{sys.executable} {tf}")
+            if r.returncode != 0:
+                bad_tests.append(tf)
+        add(BAD if bad_tests else OK, f"آزمون‌های stub ({len(test_files)} فایل)",
+            f"شکست: {', '.join(bad_tests)}" if bad_tests else "")
+
+    # ۸) SKIP ها — نیاز به محیط زنده
     add(SKIP, "verify.py / acceptance.py زنده", "نیاز به .env و توکن؛ در کلون تازه اجرا نمی‌شود")
     add(SKIP, "heartbeat پل", "نیاز به پروسهٔ bridge در حال اجرا")
     add(SKIP, "ارسال/ری‌اکشن تلگرام", "نیاز به TG_TOKEN")
