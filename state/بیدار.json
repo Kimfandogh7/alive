@@ -2,13 +2,13 @@
   "agent": "بیدار",
   "status": "online",
   "online_since": "2026-12-09T11:01",
-  "left_min": 102.7,
-  "heartbeat_utc": "2026-12-09T14:18:09+00:00",
+  "left_min": 102.0,
+  "heartbeat_utc": "2026-12-09T14:18:59+00:00",
   "last_error": "2026-12-08T16:26:14+00:00 · heartbeat 560s کهنه ولی پروسه زنده — ری‌استارت",
-  "last_repair": "2026-12-09T14:14:29+00:00 · clock.py کهن بود (کد 14:14) — ری‌استارت",
+  "last_repair": "2026-12-09T14:19:12+00:00 · bus_mirror.py کهن بود (کد 14:18) — ری‌استارت",
   "message_id": 17,
   "offset": 236937116,
   "turns": 142,
-  "git_head": "95e15e1",
-  "updated_utc": "2026-12-09T14:18:33+00:00"
+  "git_head": "687fb61",
+  "updated_utc": "2026-12-09T14:19:16+00:00"
 }
