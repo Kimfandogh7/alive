@@ -118,6 +118,40 @@ class TelegramClient:
             payload["parse_mode"] = parse_mode
         return self._call("editMessageText", payload)
 
+    def _multipart_call(self, method, boundary, body, timeout=90):
+        url = API.format(token=self.token, method=method)
+        headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+        for attempt in range(2):
+            req = urllib.request.Request(url, data=body, method="POST", headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    payload = json.loads(r.read().decode())
+                if not payload.get("ok"):
+                    raise TelegramError(str(payload)[:200])
+                return payload["result"]
+            except urllib.error.HTTPError as e:
+                raise TelegramError(f"HTTP {e.code}: {e.read().decode(errors='replace')[:200]}")
+            except (ssl.SSLError, http.client.HTTPException, urllib.error.URLError, ConnectionError, OSError) as e:
+                if _is_handshake_eof(e) and attempt == 0:
+                    time.sleep(0.8)
+                    continue
+                raise TelegramError(f"network: {e}")
+
+    def send_document(self, chat_id, path, caption=""):
+        """آپلود فایل مستندات (zip, md, json, ...) با ریتری روی خطای هندشیک TLS."""
+        boundary = "----agentloop" + str(abs(hash(path + "doc")) % 10**9)
+        parts = []
+        for key, val in (("chat_id", str(chat_id)), ("caption", caption or "")):
+            parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{key}\"\r\n\r\n{val}\r\n".encode())
+        data = open(path, "rb").read()
+        name = path.rsplit("/", 1)[-1]
+        parts.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"{name}\"\r\n"
+            f"Content-Type: application/octet-stream\r\n\r\n".encode() + data + b"\r\n"
+        )
+        parts.append(f"--{boundary}--\r\n".encode())
+        return self._multipart_call("sendDocument", boundary, b"".join(parts), timeout=120)
+
     def send_photo(self, chat_id, path, caption=""):
         """آپلود multipart عکس — بدون کتابخانهٔ بیرونی."""
         boundary = "----agentloop" + str(abs(hash(path)) % 10**9)
@@ -134,20 +168,7 @@ class TelegramClient:
             f"Content-Type: {ctype}\r\n\r\n".encode() + data + b"\r\n"
         )
         parts.append(f"--{boundary}--\r\n".encode())
-        body = b"".join(parts)
-        req = urllib.request.Request(
-            API.format(token=self.token, method="sendPhoto"),
-            data=body, method="POST",
-            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                payload = json.loads(r.read().decode())
-        except urllib.error.HTTPError as e:
-            raise TelegramError(f"HTTP {e.code}: {e.read().decode(errors='replace')[:200]}")
-        if not payload.get("ok"):
-            raise TelegramError(str(payload)[:200])
-        return payload["result"]
+        return self._multipart_call("sendPhoto", boundary, b"".join(parts), timeout=60)
 
     def send_audio(self, chat_id, path, caption="", as_voice=False):
         """فرستادن فایل صوتی (mp3 به‌عنوان audio، ogg به‌عنوان voice)."""

@@ -51,7 +51,7 @@ def main():
     ap.add_argument("--to", type=int, required=True, help="chat_id مقصد")
     ap.add_argument("--text")
     ap.add_argument("--file")
-    ap.add_argument("--workdir", default="run")
+    ap.add_argument("--workdir", default=os.environ.get("ALIVE_RUN") or os.environ.get("WORKDIR") or "run")
     ap.add_argument("--md", choices=["html", "markdown"], help="قالب‌بندی تلگرام (برای کد بلوک و کپی‌شدن)")
     a = ap.parse_args()
 

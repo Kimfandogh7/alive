@@ -118,7 +118,7 @@ def seen(workdir):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--workdir", default="run")
+    ap.add_argument("--workdir", default=os.environ.get("ALIVE_RUN") or os.environ.get("WORKDIR") or "run")
     ap.add_argument("--max-wait", type=float, default=240)
     ap.add_argument("--poll", type=float, default=0.5)
     ap.add_argument("--auto-react", action="store_true", help="ری‌اکشن اختیاری 👀 هنگام بیدارشدن در نوبت فعال")

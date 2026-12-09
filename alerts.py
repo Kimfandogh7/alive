@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as cfg_mod
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-RUN = os.path.join(BASE, os.environ.get("WORKDIR", "run"))
+RUN = os.path.join(BASE, os.environ.get("ALIVE_RUN") or os.environ.get("WORKDIR") or "run")
 STATE = os.path.join(RUN, "alerts_sent.json")
 THRESHOLDS = [(600, "۱۰"), (300, "۵"), (120, "۲")]
 
@@ -83,7 +83,7 @@ def main():
             # الگوی «اول صدا زدن، بعد نوشتن»: فقط اگر ارسال موفق بود علامت بزن.
             # وگرنه یک EOF گذرای تلگرام هشدار را برای همیشه «فرستاده‌شده» می‌کند و دیگر تکرار نمی‌شود.
             rc = subprocess.run([sys.executable, os.path.join(BASE, "send.py"),
-                                 "--to", str(chat), "--text", txt], check=False).returncode
+                                 "--to", str(chat), "--workdir", RUN, "--text", txt], check=False).returncode
             if rc == 0:
                 for secs, _ in due:
                     sent[str(secs)] = c["now_utc"] if secs == target_secs else f"skipped:{c['now_utc']}"

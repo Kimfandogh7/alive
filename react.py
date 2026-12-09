@@ -46,7 +46,7 @@ def main():
     ap.add_argument("--last", action="store_true")
     ap.add_argument("--pending", action="store_true", help="ریاکشن فقط روی پیام‌های خوانده‌نشدهٔ All/solo که هنوز ریاکشن نخورده‌اند")
     ap.add_argument("--emoji", default="👀")
-    ap.add_argument("--workdir", default="run")
+    ap.add_argument("--workdir", default=os.environ.get("ALIVE_RUN") or os.environ.get("WORKDIR") or "run")
     ap.add_argument("--dry-run", action="store_true", help="فقط پیش‌نمایش، بدونِ ارسال")
     a = ap.parse_args()
 
