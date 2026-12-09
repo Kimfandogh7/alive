@@ -18,18 +18,23 @@ import time
 os.environ.setdefault("DISPLAY", ":99")
 
 from Xlib import X, Xatom, display  # noqa: E402
+from Xlib.protocol import event as xevent  # noqa: E402
 
 
 def serve(text, seconds=25):
     d = display.Display()
     root = d.screen().root
     CLIPBOARD = d.intern_atom("CLIPBOARD")
+    PRIMARY = Xatom.PRIMARY
     UTF8 = d.intern_atom("UTF8_STRING")
+    TEXT = d.intern_atom("TEXT")
     TARGETS = d.intern_atom("TARGETS")
-    INCR = d.intern_atom("INCR")
+    TIMESTAMP = d.intern_atom("TIMESTAMP")
+    raw = text.encode("utf-8")
     win = root.create_window(0, 0, 1, 1, 0, d.screen().root_depth,
                              X.InputOutput, X.CopyFromParent)
     win.set_selection_owner(CLIPBOARD, X.CurrentTime)
+    win.set_selection_owner(PRIMARY, X.CurrentTime)
     d.flush()
     end = time.time() + seconds
     while time.time() < end:
@@ -37,22 +42,29 @@ def serve(text, seconds=25):
             e = d.next_event()
             if e.type == X.SelectionRequest:
                 prop = e.property if e.property != X.NONE else e.target
+                req = (d.create_resource_object("window", e.requestor)
+                       if isinstance(e.requestor, int) else e.requestor)
                 if e.target == TARGETS:
-                    win.change_property(prop, Xatom.ATOM, 32,
-                                        [UTF8, Xatom.STRING, TARGETS])
-                elif e.target in (UTF8, Xatom.STRING):
-                    win.change_property(prop, e.target, 8, text.encode("utf-8"))
-                elif e.target == INCR:
-                    continue
+                    req.change_property(prop, Xatom.ATOM, 32,
+                                        [TARGETS, TIMESTAMP, UTF8, TEXT, Xatom.STRING])
+                elif e.target == TIMESTAMP:
+                    req.change_property(prop, Xatom.INTEGER, 32, [int(X.CurrentTime)])
+                elif e.target in (UTF8, TEXT, Xatom.STRING):
+                    req.change_property(prop, e.target, 8, raw)
                 else:
-                    win.change_property(prop, Xatom.STRING, 8, b"")
-                ev = e
-                ev.property = prop
-                win.send_event(ev, event_mask=0)
+                    prop = X.NONE
+                ev = xevent.SelectionNotify(
+                    time=e.time,
+                    requestor=e.requestor,
+                    selection=e.selection,
+                    target=e.target,
+                    property=prop,
+                )
+                req.send_event(ev, event_mask=0)
                 d.flush()
             elif e.type == X.SelectionClear:
                 return
-        time.sleep(0.05)
+        time.sleep(0.02)
     d.close()
 
 

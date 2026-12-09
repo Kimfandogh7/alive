@@ -103,7 +103,7 @@ def ensure_chrome():
     subprocess.Popen(
         f"setsid nohup env DISPLAY=:99 {use} --no-sandbox --disable-gpu --disable-dev-shm-usage "
         f"--no-first-run --no-default-browser-check --disable-session-crashed-bubble "
-        f"--window-position=0,0 --window-size=1150,690 --disable-features=CalculateNativeWinOcclusion --remote-debugging-port=9222 --remote-allow-origins=* "
+        f"--window-position=0,0 --window-size=1150,690 --disable-translate --disable-features=CalculateNativeWinOcclusion,Translate,TranslateUI,OptimizationHints --remote-debugging-port=9222 --remote-allow-origins=* "
         # پرچم‌های تست‌شدهٔ بیدار (Chromium 153): WebGL نرم‌افزاری + X11؛ WebRTC عمداً دست‌نخورده
         f"--ozone-platform=x11 --use-angle=swiftshader --enable-unsafe-swiftshader "
         f"--enable-features=WebRtcHideLocalIpsWithMdns "

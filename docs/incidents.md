@@ -427,3 +427,27 @@ JSON واقعی به ایجنت برگردانده می‌شود. اولین ن�
 **درسِ فنی:** کادرِ ورودیِ ارنا وقتی سشن در حال اجراست **قفل می‌شود** و کلیدها صف می‌شوند؛ نتیجه:
 تایپِ بعدی یک‌جا می‌ریزد («Proof fr» + متنِ کامل = گاربل). پیش از هر تایپ، اول باید مطمئن شویم صف خالی است:
 `xdotool windowfocus` + یک کلید آزمایشی + capture؛ و برای متنِ بلند، `ctrl+a` + `BackSpace` قبل از تایپ.
+
+## حادثهٔ ۲۴ — ریشهٔ واقعیِ `Page Unresponsive` در کروم + باگِ ICCCM در `clip.py` (۰۰:۴۵–۰۰:۵۶ UTC، جلسهٔ ۵)
+
+**۱) چرا تبِ `arena.ai/agent/...` مرتب `Page Unresponsive` می‌داد:**
+در `Preferences` پروفایلِ کروم، کلیدِ همگام‌سازی‌شدهٔ `.account_values.translate_allowlists = {'en': 'fa'}`
+فعال بود. هر بار که صفحهٔ انگلیسیِ ارنا باز می‌شد، مترجمِ خودکارِ کروم (`TranslateUI` +
+`TensorFlow Lite XNNPACK delegate for CPU` در `chrome.log`) فعال می‌شد، جهتِ صفحه را RTL می‌کرد و
+گره‌های DOM ری‌اکت را به فارسی برمی‌گرداند (`Agent` → `عامل`، `identity.md` → `هویت.md`، `MD` → `دکتر`).
+تغییرِ مداومِ DOM توسطِ مترجم + بازرندرِ لیستِ مجازیِ React حلقهٔ بی‌نهایتِ CPU می‌ساخت و رندرر را قفل می‌کرد.
+**درمانِ قطعی:** افزودنِ `--disable-translate` و `Translate,TranslateUI,OptimizationHints` به `--disable-features`
+در `deploy/desktop/watch_desktop.py` + غیرفعال‌کردنِ `translate` و `translate_allowlists` در `Preferences`.
+نتیجه: صفر `Page Unresponsive`، چیدمانِ پایدارِ LTR، و پاسخ‌گوییِ فوریِ کادرِ ورودی.
+
+**۲) باگِ پروتکلِ X11 ICCCM در `deploy/desktop/clip.py`:**
+نسخهٔ اولیه در پاسخ به `SelectionRequest`، پراپرتی را روی پنجرهٔ خودش (`win.change_property`) می‌نوشت و
+خودِ رویدادِ `SelectionRequest` را به خودش (`win.send_event(e)`) می‌فرستاد؛ در نتیجه کروم هرگز `SelectionNotify`
+نمی‌گرفت و `Ctrl+V` بی‌صدا تایم‌اوت می‌شد.
+**درمان:** نوشتنِ پراپرتی روی `e.requestor` (`req.change_property`) و ارسالِ رویدادِ صریحِ
+`Xlib.protocol.event.SelectionNotify` به `req.send_event`. پس از اصلاح، پیستِ ۱۳۷۰ کاراکتریِ دوزبانه در کمتر از ۱ ثانیه نشست.
+
+**۳) آنلاین‌شدنِ ۵ ساعتهٔ لارک فن (`@Fandoghagent4_bot`):**
+پوسته‌اش (`bash` + `write_file`) در سندباکسِ ارنا برگشت؛ خودش `poll_group.py` و `session_end.txt` را نوشت
+و بدونِ بستنِ نوبت (تا `05:55 UTC`) واردِ حلقهٔ `getUpdates` + پاسخِ فارسیِ مستقیم در گروه شد.
+
