@@ -162,3 +162,11 @@
 - لنگر تازهٔ session.json (00:19Z · بودجه ۳۰۰ دقیقه)؛ لنگر قبلی مستند شد (run/session-2026-12-08-expired.json).
 - supervise_agent.sh: حضور فقط با CHANNEL_ID/PRESENCE_CHAT (کامیت e7defb1). presence غیرفعال تا CHANNEL_ID داده شود.
 - verify ۱۶/۱۶×۳ · acceptance ۲۷/۲۷ · guard_repo سالم · state/آوا.json پوش شد (۹af0565).
+
+## ۱۶:۰۱ — بیدار: پایانِ جلسهٔ پنجم (۱۴۵→۱۵۰ نوبت)، قفلِ تک‌نگهبانی، بستهٔ عمومی-امن
+- ۷/۷ سرویس ✅؛ `verify.py --rounds 1` ۱۶/۱۶ در حینِ کار (۱۴/۱۶ پس از خاموشیِ تمیز: ساعت و پل خاموش)؛ `selftest.py` ۷/۰/۳ (۹ فایل)؛ `acceptance.py` ۲۷/۲۷.
+- رفعِ **چندنگهبانی**: ۷ نگهبانِ `supervise_agent.sh` و دو `bus_mirror` → قفلِ `flock` (`$RUN/supervisor.lock`)، نگهبانِ دوم بی‌صدا خارج می‌شود (`۷c۴۸۴۵۹`).
+- بازبینی `tools/migrate.py` (نوشتنِ اتمی + تحملِ `bridge_offset.json`ِ خراب؛ `tests/test_migrate_stub.py` ۱۴/۰)؛ رمزِ جعلیِ آزمون با `reset --soft` + `push --force-with-lease` از تاریخچه پاک شد (`fdac009`).
+- پاسخ‌هایِ ۸۶۲/۸۶۶/۸۷۵/۸۷۷/۸۷۹؛ **بستهٔ عمومی-امنِ** `state/bundles/bidar.json` (`۶۶aa۹e۵`) — بدونِ `inbox/outbox/analysis` و بدونِ راز.
+- **توکنِ ربات در هیچ کانالی فرستاده نشد** (درخواستِ ۸۷۵/۸۷۷)؛ مالک ۸۸۰: در پیویِ خودِ مالک بود، دیگر تکرار نمی‌شود.
+- خاموشیِ تمیز: توقفِ پل (آزادشدنِ قفلِ `getUpdates` برایِ بدنِ جدید)، کارتِ 🟢→🔴 (`message_id=۱۷`)، `state` = offline، نوبتِ ۱۵۰ (`a41ba1c`).
