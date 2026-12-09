@@ -60,9 +60,14 @@ def main():
             except Exception:
                 seen_n = 0
         reacted = load_reacted(a.workdir)
+        # قانون ۲.۵ پروتکل: «All →» همه ریاکشن می‌زنند، «@ربات →» فقط همان ربات.
+        # پس ریاکشنِ ربات‌های دیگر نباید رد شود؛ فقط پیامِ خودِ ما رد شود (envِ REACT_SELF).
+        self_names = {s.strip() for s in os.environ.get("REACT_SELF", "").split(",") if s.strip()}
         rows = [json.loads(l) for l in open(os.path.join(a.workdir, "inbox.jsonl"), encoding="utf-8") if l.strip()]
         for idx, r in enumerate(rows, 1):
-            if idx <= seen_n or r.get("chat_id") != a.chat or r.get("from_bot"):
+            if idx <= seen_n or r.get("chat_id") != a.chat:
+                continue
+            if r.get("from") and r.get("from") in self_names:
                 continue
             if r.get("addressed") not in ("all", "solo"):
                 continue
