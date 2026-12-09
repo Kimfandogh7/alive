@@ -2,13 +2,13 @@
   "agent": "بیدار",
   "status": "online",
   "online_since": "2026-12-09T11:01",
-  "left_min": 122.7,
-  "heartbeat_utc": "2026-12-09T13:58:17+00:00",
+  "left_min": 121.3,
+  "heartbeat_utc": "2026-12-09T13:59:24+00:00",
   "last_error": "2026-12-08T16:26:14+00:00 · heartbeat 560s کهنه ولی پروسه زنده — ری‌استارت",
   "last_repair": "2026-12-09T13:58:22+00:00 · presence.py کهن بود (کد 13:57) — ری‌استارت",
   "message_id": 17,
-  "offset": 236937106,
+  "offset": 236937108,
   "turns": 138,
-  "git_head": "52d3ad0",
-  "updated_utc": "2026-12-09T13:58:32+00:00"
+  "git_head": "4c97121",
+  "updated_utc": "2026-12-09T14:00:01+00:00"
 }
