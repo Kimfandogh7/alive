@@ -21,6 +21,7 @@ _IDEMPOTENT_METHODS = {
     "getMe",
     "getChat",
     "getChatMember",
+    "sendMessage",
 }
 
 

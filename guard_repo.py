@@ -30,8 +30,8 @@ FORBIDDEN_TRACKED = [
 ]
 
 SECRET_PATTERNS = [
-    (re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b"), "توکن ربات تلگرام"),
-    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}\b"), "توکن GitHub"),
+    (re.compile(r"(?:(?<![A-Za-z0-9_])|(?<=\\n)|(?<=\\r)|(?<=\\t))\d{8,10}:[A-Za-z0-9_-]{35}\b"), "توکن ربات تلگرام"),
+    (re.compile(r"(?:(?<![A-Za-z0-9_])|(?<=\\n)|(?<=\\r)|(?<=\\t))gh[pousr]_[A-Za-z0-9]{30,}\b"), "توکن GitHub"),
     (re.compile(r"github_pat_[A-Za-z0-9_]{40,}"), "GitHub fine-grained PAT"),
 ]
 
@@ -43,7 +43,7 @@ def sh(*args):
 def main():
     problems, notes = [], []
 
-    tracked = [f for f in sh("git", "ls-files").splitlines() if f]
+    tracked = [f for f in sh("git", "-c", "core.quotepath=false", "ls-files").splitlines() if f]
     if not tracked:
         print("❌ در یک مخزن گیت نیستم یا فایل tracked ندارم")
         return 1

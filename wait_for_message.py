@@ -3,6 +3,7 @@
 این همان «بودن در مرحلهٔ ۵» است: منتظر رویداد → بیدار → تصمیم → دوباره منتظر.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import sys
@@ -10,6 +11,79 @@ import time
 from pathlib import Path
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, BASE)
+
+
+def _self_usernames():
+    names = {s.strip().lstrip("@").lower() for s in os.environ.get("REACT_SELF", "").split(",") if s.strip()}
+    me_agent = os.environ.get("AGENT_NAME", "").strip()
+    for candidate in (os.path.join(BASE, "agents.json"), os.path.join(BASE, "docs", "agents.json")):
+        if os.path.exists(candidate) and me_agent:
+            try:
+                ag = json.loads(open(candidate, encoding="utf-8").read())
+                val = ag.get(me_agent)
+                if isinstance(val, dict):
+                    val = val.get("bot") or val.get("username")
+                if val:
+                    names.add(str(val).strip().lstrip("@").lower())
+            except Exception:
+                pass
+    return names
+
+
+def auto_react_awake(workdir, rows):
+    """وقتی wait_for_message در نوبتِ فعالِ Arena بیدار است و پیام را واقعاً می‌خواند،
+    روی پیام‌های خطاب به ایجنت یا پیام‌های مالک ری‌اکشن 👀 می‌زند و در reacted.json ثبت می‌کند."""
+    try:
+        import config as cfg_mod
+        import react as react_mod
+        from tgclient import TelegramClient
+        cfg_mod.load_env()
+        token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        if not token:
+            return
+        self_names = _self_usernames()
+        reacted = react_mod.load_reacted(workdir)
+        targets = []
+        seen_keys = set()
+        for r in rows:
+            chat_id = r.get("chat_id")
+            msg_id = r.get("message_id")
+            if not chat_id or not msg_id:
+                continue
+            sender = (r.get("from") or "").strip().lstrip("@").lower()
+            if sender and sender in self_names:
+                continue
+            if r.get("reply_expected", False) or r.get("addressed") in ("all", "solo") or not r.get("from_bot", False):
+                k = f"{chat_id}:{msg_id}"
+                if k not in reacted and k not in seen_keys:
+                    seen_keys.add(k)
+                    targets.append((chat_id, msg_id, k))
+        if not targets:
+            return
+        targets = targets[-3:]
+
+        def _one(item):
+            cid, mid, key = item
+            try:
+                TelegramClient(token, 0).set_message_reaction(cid, mid, "👀")
+                return (key, mid, True, "")
+            except Exception as e:
+                return (key, mid, False, str(e))
+
+        with ThreadPoolExecutor(max_workers=min(4, len(targets))) as ex:
+            res = list(ex.map(_one, targets))
+        out = []
+        for key, mid, ok, err in res:
+            if ok:
+                reacted[key] = "👀"
+                out.append(f"{mid}✅")
+            else:
+                out.append(f"{mid}❌({err[:40]})")
+        react_mod.save_reacted(workdir, reacted)
+        print(f"  [ری‌اکشن خودکار 👀 در نوبت فعال] {' · '.join(out)}", flush=True)
+    except Exception as e:
+        print(f"  [خطای ری‌اکشن خودکار] {e}", flush=True)
 
 
 def count_lines(path):
@@ -19,7 +93,10 @@ def count_lines(path):
         return sum(1 for line in f if line.strip())
 
 
-def mark_seen(workdir, n):
+def mark_seen(workdir, n, prev_n=None):
+    if prev_n is not None:
+        with open(os.path.join(workdir, "inbox_prev_seen.txt"), "w") as f:
+            f.write(str(prev_n))
     with open(os.path.join(workdir, "inbox_seen.txt"), "w") as f:
         f.write(str(n))
 
@@ -39,6 +116,7 @@ def main():
     ap.add_argument("--workdir", default="run")
     ap.add_argument("--max-wait", type=float, default=240)
     ap.add_argument("--poll", type=float, default=0.5)
+    ap.add_argument("--no-react", action="store_true", help="غیرفعال‌کردن ری‌اکشن خودکار 👀 در نوبت فعال")
     a = ap.parse_args()
 
     workdir = a.workdir if os.path.isabs(a.workdir) else os.path.join(BASE, a.workdir)
@@ -47,10 +125,13 @@ def main():
     start = time.time()
     while time.time() - start < a.max_wait:
         n = count_lines(inbox)
-        if n > seen(workdir):
+        prev_n = seen(workdir)
+        if n > prev_n:
             rows = [json.loads(l) for l in open(inbox, encoding="utf-8") if l.strip()]
-            new = rows[seen(workdir):]
-            mark_seen(workdir, n)
+            new = rows[prev_n:]
+            mark_seen(workdir, n, prev_n=prev_n)
+            if not a.no_react:
+                auto_react_awake(workdir, new)
             # قانون ۱۰: همه را بخوان، ولی فقط برای تگ‌شده‌ها بیدار شو
             actionable = [r for r in new if r.get("reply_expected", True)]
             for r in new:

@@ -74,6 +74,15 @@ def main():
             except Exception:
                 pass
         rows = [json.loads(l) for l in open(os.path.join(a.workdir, "inbox.jsonl"), encoding="utf-8") if l.strip()]
+        if seen_n >= len(rows):
+            psp = os.path.join(a.workdir, "inbox_prev_seen.txt")
+            if os.path.exists(psp):
+                try:
+                    seen_n = int(open(psp, encoding="utf-8").read().strip() or 0)
+                except Exception:
+                    seen_n = max(0, len(rows) - 5)
+            else:
+                seen_n = max(0, len(rows) - 5)
         for idx, r in enumerate(rows, 1):
             if idx <= seen_n or r.get("chat_id") != a.chat:
                 continue
