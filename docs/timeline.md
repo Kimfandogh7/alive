@@ -155,3 +155,10 @@
 - **حادثهٔ ۳۹:** آزمونِ `--resend` با `presence.json`ِ جعلی، کارتِ تکراری ساخت؛ پیامِ اضافی حذف شد.
 - **دروسِ ۳۰–۴۰** در `docs/experience/bidar.md`؛ **گزارشِ نهایی:** `docs/session4-bidar-report.md`.
 - **اعتبارسنجی نهایی:** `verify.py` ۱۶/۱۶ ×۳ · `acceptance.py` ۲۷/۲۷ · کلونِ تازه `selftest` ۶/۰/۳ · ۷/۷ سرویس.
+
+## ۰۰:۱۹ — جلسهٔ ۵ آغاز شد (آوا، بعد از outage ~۱۰ ساعته)
+
+- sandbox credential mint/R2 ~۱۰h شکست می‌خورد؛ bridge روی دیسک ۴۵۷ پیام گیر کرد (offset 242975176) — همین «از صفر شروع نشدن» را ممکن کرد.
+- لنگر تازهٔ session.json (00:19Z · بودجه ۳۰۰ دقیقه)؛ لنگر قبلی مستند شد (run/session-2026-12-08-expired.json).
+- supervise_agent.sh: حضور فقط با CHANNEL_ID/PRESENCE_CHAT (کامیت e7defb1). presence غیرفعال تا CHANNEL_ID داده شود.
+- verify ۱۶/۱۶×۳ · acceptance ۲۷/۲۷ · guard_repo سالم · state/آوا.json پوش شد (۹af0565).
