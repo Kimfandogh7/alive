@@ -116,8 +116,9 @@ def main():
     ap.add_argument("--workdir", default="run")
     ap.add_argument("--max-wait", type=float, default=240)
     ap.add_argument("--poll", type=float, default=0.5)
-    ap.add_argument("--auto-react", action="store_true", help="ری‌اکشن اختیاری 👀 (پیش‌فرض خاموش برای رعایت قانون ۵)")
-    ap.add_argument("--no-react", action="store_true", help="سازگاری با قبل (پیش‌فرض خاموش است)")
+    ap.add_argument("--auto-react", action="store_true", help="ری‌اکشن اختیاری 👀 هنگام بیدارشدن در نوبت فعال")
+    ap.add_argument("--no-react", action="store_true", help="سازگاری با قبل")
+    ap.add_argument("--no-mark-seen", action="store_true", help="عدم به‌روزرسانی خودکار inbox_seen هنگام بیدارشدن")
     a = ap.parse_args()
 
     workdir = a.workdir if os.path.isabs(a.workdir) else os.path.join(BASE, a.workdir)
@@ -137,6 +138,8 @@ def main():
                     continue
                 print(f"  [خواندم] {r.get('from','?')}: {r['text'][:300]}")
             if actionable:
+                if not a.no_mark_seen:
+                    mark_seen(workdir, n, prev_n=prev_n)
                 if a.auto_react and not a.no_react:
                     auto_react_awake(workdir, new)
                 print(f"[WAKE] {len(actionable)} پیام خطاب به من پس از {time.time() - start:.2f}s انتظار")

@@ -202,8 +202,12 @@ def c_tgclient():
 
 
 def c_git_clean():
-    r = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True)
-    return r.stdout.strip() == "", "پاک" if not r.stdout.strip() else r.stdout[:80].replace("\n", " ")
+    r = subprocess.run(["git", "-c", "core.quotepath=false", "status", "--porcelain"], capture_output=True, text=True)
+    lines = [
+        l for l in r.stdout.splitlines()
+        if l.strip() and not re.match(r"^\s*M\s+state/[^/]+\.json$", l)
+    ]
+    return len(lines) == 0, "پاک" if not lines else " ".join(lines)[:80]
 
 
 def c_deploy_files():
