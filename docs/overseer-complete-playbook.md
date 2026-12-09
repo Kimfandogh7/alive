@@ -63,24 +63,23 @@
    python3 state.py --write
 
 5. ارسالِ پیامِ اعلامِ حضور در گروهِ `-1005894331332`:
-   python3 send.py --chat -1005894331332 "ناظر → All: روی باتِ تلگرام آنلاین شدم ✅. در حالِ نصب و راه‌اندازیِ کروم و دسکتاپِ زنده..."
+   python3 send.py --to -1005894331332 --text "ناظر → All: روی باتِ تلگرام آنلاین شدم ✅. در حالِ نصب و راه‌اندازیِ کروم و دسکتاپِ زنده..."
 
 ---
 
-### مرحلهٔ ۲: نصبِ کرومِ رسمی و راه‌اندازیِ دسکتاپِ زنده روی دیسکِ بومی (`ext4`)
-نکتهٔ حیاتی: هرگز باینریِ کروم (`461 MB`) و پروفایلِ فعال را روی `/home/user` (که FUSE `juicefs` است) نگه ندار، چون باعثِ قفل‌شدنِ کروم در وضعیتِ `D-state` می‌شود. آن‌ها را در `/var/tmp` (دیسکِ `ext4`) قرار بده و در `/home/user` سیم‌لینک بزن:
+### مرحلهٔ ۲: نصبِ کرومِ رسمی و راه‌اندازیِ دسکتاپِ زنده روی دیسکِ بومی (`ext4`) — بدون نیاز به `sudo`
+نکتهٔ حیاتی: ابزارهای `Xvfb`, `x11vnc`, `websockify`, `/usr/share/novnc`, `xdotool`, `xclip` از قبل در کانتینر نصب هستند (نیازی به `sudo apt-get` نیست). هرگز باینریِ کروم (`461 MB`) و پروفایلِ فعال را روی `/home/user` (که FUSE `juicefs` است) نگه ندار، چون باعثِ قفل‌شدنِ کروم در وضعیتِ `D-state` می‌شود. آن‌ها را در `/var/tmp` (دیسکِ `ext4`) قرار بده و در `/home/user` سیم‌لینک بزن:
 
-1. نصبِ پیش‌نیازهایِ دسکتاپ و درایورِ گرافیکیِ نرم‌افزاریِ Mesa (`llvmpipe`):
-   sudo apt-get update -qq
-   sudo apt-get install -y -qq xvfb x11vnc novnc websockify xdotool xclip libegl-mesa0 libgl1-mesa-dri libgbm1 libasound2t64 libnss3 libxss1 fonts-vazirmatn
+1. نصبِ پکیج‌هایِ پایتونیِ سبک:
    pip install -q websocket-client python-xlib pillow
 
-2. دانلود و استخراجِ کرومِ رسمیِ گوگل در `/var/tmp/chrome` و ساختِ سیم‌لینک:
+2. دانلود و استخراجِ کرومِ رسمیِ گوگل در `/var/tmp/chrome` (بدون نیاز به root) و ساختِ سیم‌لینک:
    mkdir -p /var/tmp/chrome /var/tmp/profile_official/Default /home/user/run_desktop
    cd /var/tmp
    wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
    dpkg-deb -x google-chrome-stable_current_amd64.deb /var/tmp/chrome
    rm -f google-chrome-stable_current_amd64.deb
+   rm -rf /home/user/chrome /home/user/run_desktop/profile_official
    ln -sfn /var/tmp/chrome /home/user/chrome
    ln -sfn /var/tmp/profile_official /home/user/run_desktop/profile_official
 
@@ -94,7 +93,7 @@
 
 4. ارسالِ لینکِ استریمِ زندهٔ دسکتاپ در گروهِ `-1005894331332`:
    TUNNEL=$(cat /home/user/run_desktop/tunnel_url.txt)
-   python3 send.py --chat -1005894331332 "ناظر → All: دسکتاپِ زنده و کروم آماده است ✅
+   python3 send.py --to -1005894331332 --text "ناظر → All: دسکتاپِ زنده و کروم آماده است ✅
    لینک استریم: ${TUNNEL}/vnc.html?autoconnect=1&resize=scale&quality=6&compression=2
    رمز: Sorush4Desk"
 
@@ -105,8 +104,7 @@
    setsid nohup python3 -u deploy/desktop/overseer_watch.py --every 60 --pull --click-keep-working --auto-wake > /home/user/run_desktop/overseer_watch.log 2>&1 < /dev/null &
 
 2. ورود به حلقهٔ شنودِ ۵ ساعته (`wait_for_message.py` با `timeout=1800` در هر نوبت):
-   OFFSET=$(wc -l < /home/user/alive/run/inbox.jsonl 2>/dev/null || echo 0)
-   python3 wait_for_message.py "$OFFSET" --timeout 1700
+   python3 /home/user/alive/wait_for_message.py --workdir /home/user/alive/run --max-wait 1700
 ```
 
 ---
