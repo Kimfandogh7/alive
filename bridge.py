@@ -24,7 +24,20 @@ class _StopDuringPoll(BaseException):
 
 STOP = {"now": False, "in_poll": False}
 BOT_USERNAME = ""
-MY_NAME = os.environ.get("AGENT_NAME", "سروش")   # نام هویتی من برای پروتکل «نام → نام»
+MY_NAME = os.environ.get("AGENT_NAME", "")   # نام هویتی من برای پروتکل «نام → نام» (پس از load_env همگام می‌شود)
+
+
+def resolve_my_name(username=""):
+    """نام هویتیِ واقعیِ بات را بعد از load_env() و getMe از AGENT_NAME یا agents.json می‌یابد."""
+    env_name = (os.environ.get("AGENT_NAME") or "").strip()
+    if env_name:
+        return env_name
+    if username:
+        low = username.lower()
+        for k, v in _agents().items():
+            if v.lower() == low:
+                return k
+    return ""
 
 
 def _stop(signum, frame):
@@ -217,12 +230,13 @@ def main(argv=None):
     except TelegramError as e:
         print(f"[bridge][warn] deleteWebhook: {e}", flush=True)
 
-    global BOT_USERNAME
+    global BOT_USERNAME, MY_NAME
     try:
         BOT_USERNAME = (client._call("getMe") or {}).get("username", "") or ""
-        print(f"[bridge] ربات: @{BOT_USERNAME}", flush=True)
     except TelegramError as e:
         print(f"[bridge][warn] getMe: {e}", flush=True)
+    MY_NAME = resolve_my_name(BOT_USERNAME)
+    print(f"[bridge] ربات: @{BOT_USERNAME} (هویت={MY_NAME or '—'})", flush=True)
 
     allowed = set(cfg.allow_chat_ids)
     started = time.time()
@@ -304,10 +318,6 @@ def main(argv=None):
                 except Exception as e:
                     print(f"[bridge] خطای ذخیره {kind}: {type(e).__name__}: {e}", flush=True)
 
-            from_obj = msg.get("from") or {}
-            from_id = from_obj.get("id")
-            owner_id = str(os.environ.get("REPORT_TARGET_ID") or "6130888466").strip()
-            from_label = from_obj.get("username") or (f"owner:{from_id}" if str(from_id) == owner_id else (f"id:{from_id}" if from_id else "?"))
             rec = {
                 "ts": now_iso(),
                 "chat_type": chat_type,
@@ -319,9 +329,8 @@ def main(argv=None):
                 "update_id": u["update_id"],
                 "message_id": msg.get("message_id"),
                 "chat_id": chat_id,
-                "from": from_label,
-                "from_id": from_id,
-                "from_bot": bool(from_obj.get("is_bot")),
+                "from": (msg.get("from") or {}).get("username") or "?",
+                "from_bot": bool((msg.get("from") or {}).get("is_bot")),
                 "text": text,
             }
             with open(inbox_path, "a", encoding="utf-8") as f:

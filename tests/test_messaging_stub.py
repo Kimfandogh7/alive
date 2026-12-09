@@ -135,6 +135,23 @@ def run_tests():
             res.returncode == 0 and "[11]" in res.stdout and "msg_id=10" not in res.stdout,
             res.stdout.strip())
 
+    # 6. bridge.resolve_my_name نباید پیش از load_env روی «سروش» قفل شود
+    old_agent_name = os.environ.pop("AGENT_NAME", None)
+    try:
+        chk("resolve_my_name بدون AGENT_NAME برای پاسبان «پاسبان» برمی‌گرداند",
+            bridge.resolve_my_name("Fandoghagent2_bot") == "پاسبان")
+        chk("resolve_my_name بدون AGENT_NAME برای بات ناشناس روی «سروش» قفل نمی‌شود",
+            bridge.resolve_my_name("Fandoghagent99_bot") == "")
+        os.environ["AGENT_NAME"] = "پاسبان"
+        chk("resolve_my_name با AGENT_NAME مقدار محیطی را برمی‌گرداند",
+            bridge.resolve_my_name("Fandoghagent99_bot") == "پاسبان")
+        chk("addressed_to برای آوا → سروش برای پاسبان none است",
+            bridge.addressed_to({"text": "آوا → سروش: تست"}, "Fandoghagent2_bot", "پاسبان") == "none")
+    finally:
+        os.environ.pop("AGENT_NAME", None)
+        if old_agent_name is not None:
+            os.environ["AGENT_NAME"] = old_agent_name
+
     print(f"── سبز {ok} · قرمز {fail} ──")
     return 0 if fail == 0 else 1
 
