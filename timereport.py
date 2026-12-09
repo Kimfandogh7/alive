@@ -16,11 +16,18 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-RUN = os.path.join(BASE, os.environ.get("WORKDIR", "run"))
 
 
-def load(name, default=None):
-    p = os.path.join(RUN, name)
+def _run_dir():
+    w = os.environ.get("ALIVE_RUN") or os.environ.get("WORKDIR") or "run"
+    return w if os.path.isabs(w) else os.path.join(BASE, w)
+
+
+RUN = _run_dir()
+
+
+def load(name, default=None, run_dir=None):
+    p = os.path.join(run_dir or _run_dir(), name)
     if not os.path.exists(p):
         return default
     try:
@@ -37,14 +44,49 @@ def hm(seconds):
     return f"{m} دقیقه و {s} ثانیه"
 
 
-def count(name):
-    p = os.path.join(RUN, name)
+def _budget_min(clock, sess):
+    for src in (sess, clock):
+        if isinstance(src, dict) and src.get("budget_min"):
+            try:
+                return float(src["budget_min"])
+            except Exception:
+                pass
+    try:
+        return float(os.environ.get("DURATION_MIN") or 120)
+    except Exception:
+        return 120.0
+
+
+def _budget_label(bmin):
+    m = int(round(bmin))
+    if m > 0 and m % 60 == 0:
+        return f"{m // 60} ساعت"
+    return f"{m} دقیقه"
+
+
+def _pid_is_bridge(pid):
+    if not pid:
+        return False
+    p = f"/proc/{pid}/cmdline"
+    if not os.path.exists(p):
+        return False
+    try:
+        cmd = open(p, "rb").read().decode("utf-8", "ignore")
+        return "bridge.py" in cmd
+    except Exception:
+        return False
+
+
+def count(name, run_dir=None):
+    p = os.path.join(run_dir or _run_dir(), name)
     return sum(1 for line in open(p, encoding="utf-8") if line.strip()) if os.path.exists(p) else 0
 
 
-def build():
-    clock = load("clock.json", {})
-    hb = load("bridge_heartbeat.json", {})
+def build(run_dir=None):
+    rd = run_dir or _run_dir()
+    clock = load("clock.json", {}, run_dir=rd)
+    sess = load("session.json", {}, run_dir=rd)
+    hb = load("bridge_heartbeat.json", {}, run_dir=rd)
     now = datetime.now(timezone.utc)
 
     t = now.astimezone(ZoneInfo("Asia/Tehran"))
@@ -52,61 +94,33 @@ def build():
 
     elapsed = clock.get("session_elapsed_s", 0)
     left = clock.get("budget_left_s", 0)
+    b_label = _budget_label(_budget_min(clock, sess))
     pid = hb.get("pid")
-    alive = bool(pid) and os.path.exists(f"/proc/{pid}")
+    alive = _pid_is_bridge(pid)
     seen = 0
     try:
-        seen = int(open(os.path.join(RUN, "inbox_seen.txt")).read().strip() or 0)
+        seen = int(open(os.path.join(rd, "inbox_seen.txt"), encoding="utf-8").read().strip() or 0)
     except Exception:
         pass
-    total = count("inbox.jsonl")
-
-    # بودجهٔ واقعی از elapsed+left — نه عدد ثابت «۲ ساعت» (باگ واقعی: جلسهٔ ۵ ساعته
-    # گزارش می‌شد «از بودجهٔ ۲ ساعت مانده ۱ ساعت و ۵۸ دقیقه»).
-    budget_total = elapsed + left
+    total = count("inbox.jsonl", run_dir=rd)
 
     lines = [
         f"🕒 تهران: {t:%H:%M:%S}  ({t:%Y-%m-%d})",
         f"🌍 UTC: {now:%H:%M:%S}   ·  ژوهانزبورگ: {j:%H:%M:%S}",
         "",
         f"⏱ زنده بوده‌ام: {hm(elapsed)}",
-        f"⏳ از بودجهٔ {hm(budget_total)} مانده: {hm(left)}",
+        f"⏳ از بودجهٔ {b_label} مانده: {hm(left)}",
         "",
         f"🔌 پل تلگرام: {'زنده' if alive else 'خاموش'} (pid {pid or '—'})",
         f"📥 پیام‌ها: {total} دریافتی · {seen} پاسخ‌داده‌شده · {max(0, total - seen)} در صف",
-        f"📤 ارسالی: {count('outbox.jsonl')}",
+        f"📤 ارسالی: {count('outbox.jsonl', run_dir=rd)}",
     ]
     if clock.get("freezes_detected"):
         lines.append(f"⏸ فریزهای شناسایی‌شده: {clock['freezes_detected']} بار "
                      f"({clock.get('total_freeze_s', 0):.0f} ثانیه)")
     if clock.get("budget_done"):
-        lines.append(f"\n🏁 بودجهٔ {hm(budget_total)} تمام شد — این آخرین گزارش من است.")
+        lines.append(f"\n🏁 بودجهٔ {b_label} تمام شد — این آخرین گزارش من است.")
     return "\n".join(lines)
-
-
-
-
-def latency_report(workdir="run"):
-    """فاصلهٔ «رسیدن پیام» تا «ارسال پاسخ» برای هر پاسخ — عدد واقعی، نه حس."""
-    import json
-    from datetime import datetime, timezone
-    import os
-    inbox = os.path.join(workdir, "inbox.jsonl")
-    outbox = os.path.join(workdir, "outbox.jsonl")
-    if not (os.path.exists(inbox) and os.path.exists(outbox)):
-        return []
-    ins = [json.loads(l) for l in open(inbox, encoding="utf-8") if l.strip()]
-    outs = [json.loads(l) for l in open(outbox, encoding="utf-8") if l.strip()]
-    def t(x):
-        return datetime.fromisoformat(x["ts"].replace("Z", "+00:00"))
-    res = []
-    for o in outs:
-        prior = [i for i in ins if t(i) <= t(o) and i.get("chat_id") == o.get("chat_id")]
-        if not prior:
-            continue
-        wait = (t(o) - t(prior[-1])).total_seconds()
-        res.append(round(wait, 1))
-    return res
 
 
 def main():
