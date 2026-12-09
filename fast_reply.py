@@ -73,7 +73,7 @@ def main():
     ap.add_argument("--react-msg", type=int, nargs="*", default=[])
     ap.add_argument("--emoji", default="👀")
     ap.add_argument("--mark-upto", type=int, default=0)
-    ap.add_argument("--workdir", default="run")
+    ap.add_argument("--workdir", default=os.environ.get("ALIVE_RUN") or os.environ.get("WORKDIR") or "run")
     a = ap.parse_args()
 
     text = a.text

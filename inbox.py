@@ -19,7 +19,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--workdir", default="run")
+    ap.add_argument("--workdir", default=os.environ.get("ALIVE_RUN") or os.environ.get("WORKDIR") or "run")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--mark", action="store_true")
     ap.add_argument("--mark-upto", type=int, default=None,

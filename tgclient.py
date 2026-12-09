@@ -186,19 +186,7 @@ class TelegramClient:
             f"Content-Type: {ctype}\r\n\r\n".encode() + data + b"\r\n"
         )
         parts.append(f"--{boundary}--\r\n".encode())
-        req = urllib.request.Request(
-            API.format(token=self.token, method=method),
-            data=b"".join(parts), method="POST",
-            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=90) as r:
-                payload = json.loads(r.read().decode())
-        except urllib.error.HTTPError as e:
-            raise TelegramError(f"HTTP {e.code}: {e.read().decode(errors='replace')[:200]}")
-        if not payload.get("ok"):
-            raise TelegramError(str(payload)[:200])
-        return payload["result"]
+        return self._multipart_call(method, boundary, b"".join(parts), timeout=90)
 
     def send_video(self, chat_id, path, caption=""):
         boundary = "----agentloop" + str(abs(hash(path + "video")) % 10**9)
@@ -212,19 +200,7 @@ class TelegramClient:
             f"Content-Type: video/mp4\r\n\r\n".encode() + data + b"\r\n"
         )
         parts.append(f"--{boundary}--\r\n".encode())
-        req = urllib.request.Request(
-            API.format(token=self.token, method="sendVideo"),
-            data=b"".join(parts), method="POST",
-            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=180) as r:
-                payload = json.loads(r.read().decode())
-        except urllib.error.HTTPError as e:
-            raise TelegramError(f"HTTP {e.code}: {e.read().decode(errors='replace')[:300]}")
-        if not payload.get("ok"):
-            raise TelegramError(str(payload)[:300])
-        return payload["result"]
+        return self._multipart_call("sendVideo", boundary, b"".join(parts), timeout=180)
 
     def delete_message(self, chat_id, message_id):
         """حذف یک پیام (برای «پاک‌کردنِ کارت قبلی» طبق دستور مالک)."""
