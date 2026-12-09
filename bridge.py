@@ -195,8 +195,10 @@ def main(argv=None):
             pass
     else:
         os.makedirs(cfg.workdir, exist_ok=True)
-        with open(sess_path, "w", encoding="utf-8") as f:
+        tmp_sess = sess_path + ".tmp"
+        with open(tmp_sess, "w", encoding="utf-8") as f:
             json.dump(session, f, ensure_ascii=False)
+        os.replace(tmp_sess, sess_path)
 
     offset = 0
     if os.path.exists(off_path):

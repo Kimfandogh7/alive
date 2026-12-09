@@ -50,8 +50,9 @@ def session_anchor(workdir, budget_min=120.0):
         "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "budget_min": int(budget_min) if float(budget_min).is_integer() else float(budget_min),
     }
-    with open(sess_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False)
+    # نوشتنِ اتمی: اگر SIGTERM وسطِ نوشتن بخورد، session.json نباید ۰ بایت شود
+    # (وگرنه لنگرِ بودجه گم می‌شود و کارت/هشدار دوباره «۰ دقیقه» می‌گویند).
+    write_atomic(sess_path, data)
     return data
 
 
