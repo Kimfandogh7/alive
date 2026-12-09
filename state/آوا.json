@@ -1,0 +1,14 @@
+{
+  "agent": "آوا",
+  "status": "online",
+  "online_since": "2026-12-09T00:19",
+  "left_min": 293.9,
+  "heartbeat_utc": "2026-12-09T00:25:17+00:00",
+  "last_error": "",
+  "last_repair": "2026-12-09T00:19:55+00:00 · dashboard.py کهن بود (کد 00:19) — ری‌استارت",
+  "message_id": 13,
+  "offset": 242975181,
+  "turns": 1,
+  "git_head": "de01aff",
+  "updated_utc": "2026-12-09T00:25:51+00:00"
+}

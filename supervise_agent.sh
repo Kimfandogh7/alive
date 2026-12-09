@@ -26,6 +26,9 @@ SUP_PID="$RUN/supervisor.pid"
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
 export SOURCE="${SOURCE:-telegram}"   # پل باید با منبع درست بالا بیاید (نکتهٔ پاسبان)
 
+# presence فقط وقتی CHANNEL_ID/PRESENCE_CHAT تنظیم شده باشد بالا می‌آید؛ وگرنه هر ۱۵ ثانیه chat=None می‌فرستد (HTTP 400) و fail-counter را می‌سوزاند.
+PRESENCE_CHAT="${CHANNEL_ID:-${PRESENCE_CHAT:-}}"
+
 alive() {  # alive <script.py> — مسیر کامل یا نسبی، هر دو
   local py="$1"
   for d in /proc/[0-9]*; do
@@ -48,9 +51,14 @@ start() {  # start <script.py>
 }
 
 status() {
-  for py in clock.py bridge.py dashboard.py alerts.py presence.py warden.py bus_mirror.py; do
+  for py in clock.py bridge.py dashboard.py alerts.py warden.py bus_mirror.py; do
     if alive "$py"; then echo "✅ $py"; else echo "❌ $py"; fi
   done
+  if [ -n "$PRESENCE_CHAT" ]; then
+    if alive presence.py; then echo "✅ presence.py"; else echo "❌ presence.py"; fi
+  else
+    echo "⏭  presence.py (غیرفعال — CHANNEL_ID تنظیم نشده)"
+  fi
 }
 
 case "${1:-run}" in
@@ -73,13 +81,18 @@ echo "[sup] شروع نگهبان pid=$$ · $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 fails=0
 while true; do
   restarted=0
-  for py in clock.py dashboard.py alerts.py bridge.py presence.py bus_mirror.py; do
+  for py in clock.py dashboard.py alerts.py bridge.py bus_mirror.py; do
     if ! alive "$py"; then
       echo "[sup] $(date -u +%H:%M:%S) $py مرده — بالا می‌آورم"
       start "$py"
       restarted=1
     fi
   done
+  if [ -n "$PRESENCE_CHAT" ] && ! alive presence.py; then
+    echo "[sup] $(date -u +%H:%M:%S) presence.py مرده — بالا می‌آورم (--chat $PRESENCE_CHAT --loop 120)"
+    start presence.py --chat "$PRESENCE_CHAT" --loop 120
+    restarted=1
+  fi
   # warden حلقهٔ دائمی است؛ بدون آرگومان یک‌بار اجرا می‌شود و بلافاصله می‌میرد
   # (→ ری‌استارت هر ۱۵ ثانیه). پس با --every 60 --heal بالا می‌آید.
   if ! alive warden.py; then
