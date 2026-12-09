@@ -1,14 +1,14 @@
 {
   "agent": "پاسبان",
   "status": "online",
-  "online_since": "2026-12-09T00:26",
-  "left_min": 299.9,
-  "heartbeat_utc": "2026-12-09T00:26:46+00:00",
+  "online_since": "2026-12-09T11:08",
+  "left_min": 286.7,
+  "heartbeat_utc": "2026-12-09T11:20:42+00:00",
   "last_error": "",
   "last_repair": "",
   "message_id": 8,
-  "offset": 692959610,
+  "offset": 692959662,
   "turns": 2,
   "git_head": "74b1757",
-  "updated_utc": "2026-12-09T00:26:54+00:00"
+  "updated_utc": "2026-12-09T11:21:18+00:00"
 }

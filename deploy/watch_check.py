@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""دیده‌بان بیرونی: state/*.json را می‌خواند و اگر ایجنتی خاموش/نزدیک‌پایان بود هشدار می‌دهد.
+"""دیده‌بان بیرونی: state/*.json را می‌خواند و از بیرون هشدار می‌دهد.
 
-در GitHub Actions اجرا می‌شود (بدون دسترسی به سندباکس) — پس فقط «می‌بیند و خبر می‌دهد».
-تعمیر واقعی از بیرون فقط وقتی ممکن است که بدن‌ها روی سرور خودت اجرا شوند (deploy/README.md).
+قضیهٔ ۷۱۰: اگر کانتینر ایجنت بخوابد، `alerts.py` و `presence.py` درونش هم می‌خوابند —
+پس کارت 🟢 می‌ماند و هشدار ۱۰/۵/۲ دقیقه بعد از بیداری به دروغ فرستاده می‌شود.
+این ابزار از بیرون (GitHub Actions یا دسکتاپ همیشه-روشن) `true_left_min` را با ساعت
+واقعی حساب می‌کند تا هم انقضای سشن و هم هشدار ۱۰/۵/۲ به موقع اعلام شوند.
 """
 
 import argparse
@@ -14,15 +16,12 @@ import sys
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 
-# آستانهٔ «تازگی وضعیت» باید با ریتمِ push نوبت‌ها تنظیم شود، نه با ریتم دقیقه‌ای.
-# بدن‌ها روی هر پیام push نمی‌کنند (فقط در ميل‌ستون) — آستانهٔ ۱۵ دقیقه هشدار کاذب می‌داد
-# (نظر پاسبان ۴۰۵). پس پیش‌فرض ۱۲۰ دقیقه است و با --stale-min قابل تنظیم.
 STALE_MIN = 120
 LOW_BUDGET_MIN = 10
+ALERT_THRESHOLDS = (10, 5, 2)
 
-# فایل‌های «سرویس»: اگر بین نسخهٔ بدن و HEAD فقط این‌ها عوض شده باشند، ری‌استارت لازم است.
-# عوض‌شدن فقط `docs/*.md` هیچ ری‌استارتی نمی‌خواهد (نظر پاسبان ۴۰۵).
 SERVICE_FILES = (
     "clock.py", "bridge.py", "dashboard.py", "alerts.py", "presence.py",
     "warden.py", "bus_mirror.py", "state.py", "inbox.py", "loop.py",
@@ -32,7 +31,6 @@ SERVICE_FILES = (
 
 
 def repo_head():
-    """نسخهٔ مخزنی که این دیده‌بان روی آن است (در Actions = origin/main)."""
     try:
         return subprocess.check_output(
             ["git", "rev-parse", "--short", "HEAD"], stderr=subprocess.DEVNULL,
@@ -43,7 +41,6 @@ def repo_head():
 
 
 def changed_service_files(old, new):
-    """فایل‌های سرویسی که بین دو نسخه عوض شده‌اند؛ None یعنی از دست رفت (مثلاً تاریخچه ناقص)."""
     try:
         out = subprocess.check_output(
             ["git", "diff", "--name-only", f"{old}..{new}"],
@@ -58,28 +55,51 @@ def changed_service_files(old, new):
 def send(text):
     token, chat = os.environ.get("TG"), os.environ.get("CHAT")
     if not token or not chat:
-        print("[skip] TELEGRAM_BOT_TOKEN/OWNER_CHAT_ID تنظیم نشده")
+        print("[skip] TELEGRAM_BOT_TOKEN/OWNER_CHAT_ID تنظیم نشده", file=sys.stderr)
         print(text)
-        return
+        return False
     data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     with urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=20) as r:
-        print("sent:", r.status)
+        return 200 <= r.status < 300
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--stale-min", type=float, default=STALE_MIN)
-    ap.add_argument("--low-budget-min", type=float, default=LOW_BUDGET_MIN)
-    a = ap.parse_args()
+def compute_true_left(d, now_dt):
+    """محاسبهٔ بودجهٔ واقعی مانده از روی left_min و updated_utc."""
+    left = d.get("left_min")
+    upd = d.get("updated_utc", "")
+    if not isinstance(left, (int, float)):
+        return None, None
+    try:
+        age = (now_dt - datetime.fromisoformat(upd)).total_seconds() / 60.0
+    except Exception:
+        return float(left), None
+    if d.get("status") == "online":
+        return float(left) - max(0.0, age), age
+    return float(left), age
 
-    files = glob.glob("state/*.json")
-    if not files:
-        print("state/*.json نیست — هنوز ایجنتی --write نزده")
-        return 0
+
+def evaluate(stale_min=STALE_MIN, low_budget_min=LOW_BUDGET_MIN, state_dir="state",
+             now_dt=None, dedup_path=None):
+    now_dt = now_dt or datetime.now(timezone.utc)
+    files = sorted(glob.glob(os.path.join(state_dir, "*.json")))
+    dedup = {}
+    if dedup_path and Path(dedup_path).exists():
+        try:
+            dedup = json.loads(Path(dedup_path).read_text(encoding="utf-8"))
+        except Exception:
+            dedup = {}
 
     head = repo_head()
-    alerts, notes = [], []
+    alerts, notes, items = [], [], []
+    new_dedup = dict(dedup)
+
+    def emit(key, msg):
+        if dedup_path and dedup.get(key) == msg:
+            return
+        alerts.append(msg)
+        new_dedup[key] = msg
+
     for f in files:
         try:
             d = json.load(open(f, encoding="utf-8"))
@@ -87,39 +107,86 @@ def main():
             alerts.append(f"⚠️ {f}: خواندنش نشد ({e})")
             continue
         name = d.get("agent", f)
-        left = d.get("left_min")
-        upd = d.get("updated_utc", "")
-        try:
-            age = (datetime.now(timezone.utc)
-                   - datetime.fromisoformat(upd)).total_seconds() / 60
-        except Exception:
-            age = None
+        status = d.get("status", "?")
+        online_since = d.get("online_since", "")
+        true_left, age = compute_true_left(d, now_dt)
+        items.append({
+            "agent": name,
+            "status": status,
+            "online_since": online_since,
+            "age_min": round(age, 1) if age is not None else None,
+            "true_left_min": round(true_left, 1) if true_left is not None else None,
+            "message_id": d.get("message_id"),
+        })
 
-        if age is not None and age > a.stale_min:
-            alerts.append(f"🔴 {name}: {age:.0f} دقیقه است وضعیتش تازه نشده")
-        if isinstance(left, (int, float)) and left <= a.low_budget_min:
-            alerts.append(f"⏳ {name}: {left:.0f} دقیقه بودجه مانده")
-        if d.get("status") == "offline":
-            alerts.append(f"⚫ {name}: خودش را آفلاین ثبت کرده")
-        # «پروسهٔ کهن» از بیرون: بدن نسخهٔ قدیمی‌تری از مخزن را اجرا می‌کند —
-        # ولی فقط اگر فایل‌های سرویس عوض شده باشند، نه با هر کامیتِ مستنداتی.
+        if status == "online":
+            if age is not None and age > stale_min:
+                emit(f"stale:{name}:{online_since}",
+                     f"🔴 {name}: {age:.0f} دقیقه است وضعیتش تازه نشده (احتمال خواب کانتینر)")
+            if true_left is not None:
+                if true_left <= 0:
+                    emit(f"expired:{name}:{online_since}",
+                         f"🔴 {name}: زمان سشن {-true_left:.0f} دقیقه پیش تمام شده ولی وضعیت هنوز آنلاین است")
+                else:
+                    # نزدیک‌ترین آستانه ۱۰/۵/۲ یا low_budget_min
+                    matched = [t for t in ALERT_THRESHOLDS if true_left <= t]
+                    if matched:
+                        bucket = matched[-1]
+                        emit(f"budget:{name}:{online_since}:{bucket}",
+                             f"⏳ {name}: حدود {true_left:.0f} دقیقه به پایان واقعی سشن مانده (آستانه {bucket}m)")
+                    elif true_left <= low_budget_min:
+                        emit(f"budget:{name}:{online_since}:low",
+                             f"⏳ {name}: حدود {true_left:.0f} دقیقه بودجه مانده")
+        elif status == "offline":
+            emit(f"offline:{name}:{d.get('updated_utc', '')}",
+                 f"⚫ {name}: خودش را آفلاین ثبت کرده")
+
         body_head = d.get("git_head") or ""
         if head and body_head and body_head != head:
             svc = changed_service_files(body_head, head)
             if svc:
-                alerts.append(
-                    f"♻️ {name}: کدش {body_head} است ولی مخزن {head} — پروسهٔ کهن"
-                    f" ({len(svc)} فایل سرویس عوض شده: {', '.join(svc[:3])}…)"
+                notes.append(
+                    f"♻️ {name}: کدش {body_head} است ولی مخزن {head}"
+                    f" ({len(svc)} فایل سرویس: {', '.join(svc[:3])}…)"
                 )
             elif svc == []:
-                notes.append(
-                    f"ℹ️ {name}: فقط مستندات عوض شده ({body_head}→{head}) — ری‌استارت لازم نیست"
-                )
+                notes.append(f"ℹ️ {name}: فقط مستندات عوض شده ({body_head}→{head})")
 
-    for n in notes:
+    if dedup_path:
+        Path(dedup_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(dedup_path).write_text(json.dumps(new_dedup, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    return {"utc": now_dt.isoformat(timespec="seconds"), "items": items, "alerts": alerts, "notes": notes}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--stale-min", type=float, default=STALE_MIN)
+    ap.add_argument("--low-budget-min", type=float, default=LOW_BUDGET_MIN)
+    ap.add_argument("--state-dir", default="state")
+    ap.add_argument("--state-file", default=None, help="فایل ذخیرهٔ هشدارهای ارسالی برای جلوگیری از تکرار")
+    ap.add_argument("--json", action="store_true", help="خروجی JSON")
+    ap.add_argument("--no-send", action="store_true", help="فقط چاپ، بدون ارسال تلگرام")
+    a = ap.parse_args()
+
+    res = evaluate(
+        stale_min=a.stale_min,
+        low_budget_min=a.low_budget_min,
+        state_dir=a.state_dir,
+        dedup_path=a.state_file,
+    )
+    if a.json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    for n in res["notes"]:
         print(n)
-    if alerts:
-        send("🔔 دیده‌بان بیرونی\n" + "\n".join(alerts))
+    if res["alerts"]:
+        msg = "🔔 دیده‌بان بیرونی\n" + "\n".join(res["alerts"])
+        if a.no_send:
+            print(msg)
+        else:
+            send(msg)
     else:
         print("✅ همهٔ بدن‌ها تازه و سالم")
     return 0
