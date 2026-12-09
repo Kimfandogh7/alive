@@ -53,12 +53,16 @@ def main():
 
     if a.mark_upto is not None:
         n = min(a.mark_upto, len(rows))
-        with open(seen_path, "w") as f:
+        tmp_s = seen_path + ".tmp"
+        with open(tmp_s, "w", encoding="utf-8") as f:
             f.write(str(n))
+        os.replace(tmp_s, seen_path)
         print(f"(علامت خورد تا {n} از {len(rows)} — بقیه برای پاسخ باقی می‌مانند)")
     elif a.mark:
-        with open(seen_path, "w") as f:
+        tmp_s = seen_path + ".tmp"
+        with open(tmp_s, "w", encoding="utf-8") as f:
             f.write(str(len(rows)))
+        os.replace(tmp_s, seen_path)
         print(f"(علامت خورد: {len(rows)} پیام خوانده‌شده)")
     return 0
 

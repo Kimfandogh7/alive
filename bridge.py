@@ -333,13 +333,17 @@ def main(argv=None):
             print(f"[bridge] ← {chat_id}{tag}: {text[:80]}", flush=True)
 
         if updates:
-            with open(off_path, "w", encoding="utf-8") as f:
+            tmp_off = off_path + ".tmp"
+            with open(tmp_off, "w", encoding="utf-8") as f:
                 json.dump({"offset": offset}, f)
+            os.replace(tmp_off, off_path)
 
         write_hb("polling")          # بعد از پردازش هم تازه بماند
 
-    with open(off_path, "w", encoding="utf-8") as f:
+    tmp_off = off_path + ".tmp"
+    with open(tmp_off, "w", encoding="utf-8") as f:
         json.dump({"offset": offset}, f)
+    os.replace(tmp_off, off_path)
     print(f"[bridge] پایان — {count} پیام جمع شد.", flush=True)
     return 0
 

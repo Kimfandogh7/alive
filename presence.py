@@ -58,7 +58,9 @@ def load_state():
 
 def save_state(d):
     RUN.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = STATE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, STATE)
 
 
 def seed_from_repo_state(st):

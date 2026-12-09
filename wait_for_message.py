@@ -93,12 +93,17 @@ def count_lines(path):
         return sum(1 for line in f if line.strip())
 
 
+def _write_atomic(path, text):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
 def mark_seen(workdir, n, prev_n=None):
     if prev_n is not None:
-        with open(os.path.join(workdir, "inbox_prev_seen.txt"), "w") as f:
-            f.write(str(prev_n))
-    with open(os.path.join(workdir, "inbox_seen.txt"), "w") as f:
-        f.write(str(n))
+        _write_atomic(os.path.join(workdir, "inbox_prev_seen.txt"), str(prev_n))
+    _write_atomic(os.path.join(workdir, "inbox_seen.txt"), str(n))
 
 
 def seen(workdir):
