@@ -15,6 +15,12 @@ from tgclient import TelegramClient, TelegramError
 BASE = os.path.dirname(os.path.abspath(__file__))
 
 
+def _retryable(err):
+    """فقط خطاهایی که پیام را تکراری نمی‌کنند: هندشیکِ ناقص (پیش از پاسخ) و 429."""
+    s = str(err)
+    return ("429" in s) or ("SSLEOF" in s) or ("ConnectionReset" in s) or ("EOF" in s)
+
+
 def send_with_retry(client, chat_id, text):
     parts = [text]
     if len(text) > 3900:
@@ -38,6 +44,10 @@ def send_with_retry(client, chat_id, text):
                 break
             except TelegramError as e:
                 err = e
+                # قانونِ هم‌زایِ tgclient: روی Timeout ریتری نکن، چون پیام شاید رسیده باشد
+                # و تکرارش پیامِ دوباره می‌سازد. فقط هندشیکِ ناقص/429 قابلِ تکرار است.
+                if not _retryable(e):
+                    raise
                 time.sleep(1 + attempt)
         if err is not None:
             raise err
