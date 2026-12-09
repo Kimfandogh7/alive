@@ -2,13 +2,13 @@
   "agent": "بیدار",
   "status": "online",
   "online_since": "2026-12-09T11:01",
-  "left_min": 127.8,
-  "heartbeat_utc": "2026-12-09T13:53:15+00:00",
+  "left_min": 127.2,
+  "heartbeat_utc": "2026-12-09T13:53:56+00:00",
   "last_error": "2026-12-08T16:26:14+00:00 · heartbeat 560s کهنه ولی پروسه زنده — ری‌استارت",
   "last_repair": "2026-12-09T13:40:09+00:00 · bridge.py کهن بود (کد 13:39) — ری‌استارت",
   "message_id": 17,
-  "offset": 236937100,
+  "offset": 236937101,
   "turns": 135,
-  "git_head": "1124dc4",
-  "updated_utc": "2026-12-09T13:53:32+00:00"
+  "git_head": "6a1111a",
+  "updated_utc": "2026-12-09T13:54:07+00:00"
 }
