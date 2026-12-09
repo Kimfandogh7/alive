@@ -102,32 +102,43 @@ def proc_alive(script):
     return False
 
 
+def _clock():
+    """clock.json فقط از RUN خوانده می‌شود — نه از BASE/run واقعی.
+
+    درس: اگر `ALIVE_RUN` ست شده باشد (آزمونِ stub)، نباید به فایلِ واقعی سقوط کند.
+    """
+    f = RUN / "clock.json"
+    if f.exists():
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {}
+
+
 def budget_line():
-    for f in (RUN / "clock.json", BASE / "run" / "clock.json"):
-        if f.exists():
-            try:
-                d = json.loads(f.read_text(encoding="utf-8"))
-                left = round(float(d.get("budget_left_min", 0)))
-                return f"⏳ مانده {left} دقیقه"
-            except Exception:
-                pass
+    d = _clock()
+    if d:
+        # بعد از انقضا، `budget_left_min` منفی می‌شود؛ کارت نباید «مانده -۲ دقیقه» بگوید.
+        left = max(0, round(float(d.get("budget_left_min", 0) or 0)))
+        return f"⏳ مانده {left} دقیقه"
     return "⏳ بودجه: نامعلوم"
 
 
 def session_window():
-    """شروع و پایان تقریبی سشن از session.json."""
-    for f in (RUN / "session.json", BASE / "run" / "session.json"):
-        if f.exists():
-            try:
-                d = json.loads(f.read_text(encoding="utf-8"))
-                started = d.get("started_at")
-                bmin = float(d.get("budget_min") or 0)
-                if started:
-                    dt = datetime.fromisoformat(started)
-                    end = (dt + timedelta(minutes=bmin)).strftime("%H:%M") if bmin > 0 else ""
-                    return dt.strftime("%H:%M"), end
-            except Exception:
-                pass
+    """شروع و پایان تقریبی سشن از session.json (فقط در RUN)."""
+    f = RUN / "session.json"
+    if f.exists():
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            started = d.get("started_at")
+            bmin = float(d.get("budget_min") or 0)
+            if started:
+                dt = datetime.fromisoformat(started)
+                end = (dt + timedelta(minutes=bmin)).strftime("%H:%M") if bmin > 0 else ""
+                return dt.strftime("%H:%M"), end
+        except Exception:
+            pass
     return "", ""
 
 
@@ -144,7 +155,9 @@ def online_since():
 
 
 def is_online():
-    # زنده = پل و ساعت هر دو بالا باشند
+    # زنده = بودجه تمام نشده و پل و ساعت هر دو بالا باشند
+    if _clock().get("budget_done"):
+        return False
     return proc_alive("bridge.py") and proc_alive("clock.py")
 
 
@@ -170,7 +183,7 @@ def render(offline=False):
     if green:
         when = f"{since} تا ~{end} UTC" if end else f"{since}"
     else:
-        when = f"{now().strftime('%H:%M')}"
+        when = f"{now().strftime('%H:%M')} UTC"
     lines = [
         "╭─ ‧₊˚ 🌷 ˚₊‧ ─╮",
         f"  {dot} {NAME}",
