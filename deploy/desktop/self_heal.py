@@ -213,12 +213,15 @@ def read_budget() -> dict:
     if clock_p.exists():
         try:
             d = json.loads(clock_p.read_text(encoding="utf-8"))
-            rem_s = float(d.get("remaining_s", 18000))
+            if "budget_left_min" in d:
+                left_min = float(d["budget_left_min"])
+            else:
+                left_min = float(d.get("budget_left_s", d.get("remaining_s", 18000))) / 60.0
             return {
-                "left_min": round(rem_s / 60.0, 1),
+                "left_min": round(left_min, 1),
                 "ticks": d.get("ticks", 0),
                 "pre_expiry_threshold_min": ROTATE_THRESHOLD_MIN,
-                "needs_rotation": (rem_s / 60.0) <= ROTATE_THRESHOLD_MIN,
+                "needs_rotation": left_min <= ROTATE_THRESHOLD_MIN,
             }
         except Exception:
             pass
