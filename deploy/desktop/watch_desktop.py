@@ -119,7 +119,7 @@ def ensure_chrome():
             pass
     log(f"مرورگر مرده — بالا می‌آورم ({use})")
     subprocess.Popen(
-        f"setsid nohup env HOME=/var/tmp/chrome_home DISPLAY=:99 LP_NUM_THREADS=2 {use} --no-sandbox --disable-dev-shm-usage "
+        f"setsid nohup env HOME=/var/tmp/chrome_home DISPLAY=:99 LP_NUM_THREADS=2 {use} --no-sandbox --no-zygote --disable-dev-shm-usage "
         f"--no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-crash-restore-bubble "
         f"--safebrowsing-disable-auto-update --disable-component-update --disk-cache-dir=/var/tmp/chrome_cache --disk-cache-size=33554432 "
         f"--window-position=0,0 --window-size=1150,690 --force-device-scale-factor=1 "
