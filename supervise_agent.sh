@@ -75,6 +75,14 @@ case "${1:-run}" in
     exit 0 ;;
 esac
 
+# فقط یک نگهبان: نگهبان‌های متعدد هم‌زمان دوبار پروسه می‌سازند
+# (باگِ واقعی: دو bus_mirror و چند نگهبان روی کانتینرِ بیدار). `--status/--stop` قبل از این خط‌اند.
+exec 9>"$RUN/supervisor.lock"
+if ! flock -n 9; then
+  echo "[sup] نگهبانِ دیگری در حال اجراست — خروج (lock=$RUN/supervisor.lock)"
+  exit 0
+fi
+
 echo $$ > "$SUP_PID"
 echo "[sup] شروع نگهبان pid=$$ · $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
