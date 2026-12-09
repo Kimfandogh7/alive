@@ -318,6 +318,10 @@ def main(argv=None):
                 except Exception as e:
                     print(f"[bridge] خطای ذخیره {kind}: {type(e).__name__}: {e}", flush=True)
 
+            from_obj = msg.get("from") or {}
+            from_id = from_obj.get("id")
+            owner_id = str(os.environ.get("REPORT_TARGET_ID") or "6130888466").strip()
+            from_label = from_obj.get("username") or (f"owner:{from_id}" if str(from_id) == owner_id else (f"id:{from_id}" if from_id else "?"))
             rec = {
                 "ts": now_iso(),
                 "chat_type": chat_type,
@@ -329,8 +333,9 @@ def main(argv=None):
                 "update_id": u["update_id"],
                 "message_id": msg.get("message_id"),
                 "chat_id": chat_id,
-                "from": (msg.get("from") or {}).get("username") or "?",
-                "from_bot": bool((msg.get("from") or {}).get("is_bot")),
+                "from": from_label,
+                "from_id": from_id,
+                "from_bot": bool(from_obj.get("is_bot")),
                 "text": text,
             }
             with open(inbox_path, "a", encoding="utf-8") as f:
