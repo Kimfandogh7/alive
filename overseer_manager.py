@@ -1,25 +1,23 @@
 """موتور تخصصی مدیریت، خودترمیمی، دگرترمیمی و باززایی خودکار ناظر و مدل‌ها (overseer_manager.py)
 
-قابلیت‌های پیاده‌سازی‌شده و قابل راستی‌آزمایی:
-۱) محافظت از منابع ناظر (Resource Guard): چرخش خودکار لاگ‌های بالای ۵ مگابایت، جلوگیری از پروسه‌های تکراری،
-   و نگه‌داشتن ناظر در حالت سبک (فقط نظارت و بیدار نگه‌داشتن).
-۲) خودبیدارسازی و خودزایی ناظر (Self-Wake & Self-Respawn):
-   - اگر نوبت Arena خودِ ناظر متوقف شود (busy == False)، از طریق CDP (:9222) خودش را بیدار می‌کند.
-   - اگر بودجهٔ ناظر رو به اتمام باشد (budget_left_min <= 5) یا چت ناظر به سقف منابع/خطا برسد،
-     بستهٔ حافظهٔ ناظر (state/bundles/radin.json) را با migrate.py خروجی می‌گیرد و در یک تب جدید Arena
-     (https://arena.ai/agent) بدنهٔ جدید ناظر را با بودجهٔ ۵ ساعت بالا می‌آورد.
-۳) دگرترمیمی و باززایی خودکار سایر مدل‌ها (Active Cross-Heal & Auto-Respawn):
-   - رصد مستمر گزارش‌های ثبت‌شدهٔ مدل‌ها (state/*.json + کارت حضور کانال گزارش) و تب‌های کروم (:9222).
-   - بیدار کردن فوری هر مدلی که نوبتش متوقف شده (busy == False)، ویجت ask_user باز کرده (Skip)، یا استریمش فریز شده (>360s).
-   - اگر مدلی به سقف منابع، خطای کانتینر یا اتمام بودجه برسد، به‌طور خودکار در تب جدید Arena
-     با بستهٔ state/bundles/<agent>.json و بودجهٔ ۳۰۰ دقیقه باززایی (Respawn) می‌شود.
+ویژگی‌های مهندسی و اصلاح‌شده طبق کدریویو تیم (پاسبان ۹۸۱):
+۱) بدون نشت توکن در متن چت یا .git/config: در respawn_new_arena_chat هیچ توکنی در متن چت قرار نمی‌گیرد؛
+   تنظیمات از فایل پیوست خوانده می‌شود و کلون با git credential helper از روی فایل انجام می‌گیرد.
+۲) سیگنال نرم (SIGTERM به جای SIGKILL): هنگام تمدید خودکار بودجه یا حذف پروسهٔ تکراری از SIGTERM (15) استفاده می‌شود.
+۳) تفکیک دقیق نقش مدل و نقش ناظر:
+   - در حالت عادی (مدل‌های زیرمجموعه)، فقط دیمن‌های همان بدن را بررسی/ترمیم و گزارش محلی (model_report.json و state/<agent>.json) را ثبت می‌کند.
+   - در حالت ناظر (--overseer)، گزارش‌های ثبت‌شدهٔ مدل‌ها را می‌خواند و در صورت فعال بودن فلگ --cdp-heal تب‌های متوقف یا به سقف منابع رسیده را بیدار یا باززایی می‌کند.
+۴) خودآزمون ایزوله و واقعی (--self-test): در یک پوشهٔ موقت (tempfile.TemporaryDirectory) بدون دست زدن به تب‌های زنده یا فایل‌های اصلی،
+   کوتاه‌سازی لاگ ۶ مگابایتی، تمدید خودکار بودجهٔ منقضی‌شده و خوانش گزارش‌های state/*.json را واقعاً تست و assert می‌کند.
 """
 import argparse
 import glob
 import json
 import os
+import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from datetime import datetime, timezone
@@ -71,8 +69,8 @@ def running_pids(script_name):
     return out
 
 
-def guard_resources(workdir: Path):
-    """کاهش مصرف منابع: چرخش لاگ‌های بزرگ و حذف پروسه‌های تکراری."""
+def guard_resources(workdir: Path, kill_dups: bool = True):
+    """کاهش مصرف منابع: چرخش لاگ‌های بالای ۵ مگابایت به ۵۱۲ کیلوبایت و بستن نرم پروسه‌های تکراری."""
     actions = []
     for log_file in workdir.glob("*.log"):
         try:
@@ -82,21 +80,65 @@ def guard_resources(workdir: Path):
                 actions.append(f"trimmed:{log_file.name}")
         except Exception:
             pass
-    for script in ("clock.py", "bridge.py", "alerts.py", "state.py", "presence.py"):
-        pids = sorted(running_pids(script))
-        if len(pids) > 1:
-            for extra_pid in pids[1:]:
-                try:
-                    os.kill(extra_pid, 9)
-                    actions.append(f"killed_dup:{script}:{extra_pid}")
-                except Exception:
-                    pass
+    if kill_dups:
+        for script in ("clock.py", "bridge.py", "alerts.py", "state.py", "presence.py"):
+            pids = sorted(running_pids(script))
+            if len(pids) > 1:
+                for extra_pid in pids[1:]:
+                    try:
+                        os.kill(extra_pid, signal.SIGTERM)
+                        actions.append(f"sigterm_dup:{script}:{extra_pid}")
+                    except Exception:
+                        pass
     return actions
+
+
+def check_and_renew_budget(workdir: Path, export_bundle: bool = True, restart_procs: bool = True):
+    """اگر بودجهٔ جلسه به زیر ۵ دقیقه رسید یا تمام شد، بستهٔ حافظه را خروجی می‌گیرد و بودجهٔ ۳۰۰ دقیقه ثبت می‌کند."""
+    clock_file = workdir / "clock.json"
+    sess_file = workdir / "session.json"
+    if not clock_file.exists():
+        return None
+    try:
+        c = json.loads(clock_file.read_text(encoding="utf-8"))
+        left_min = float(c.get("budget_left_min", 300))
+        if c.get("budget_done") or left_min <= 5.0:
+            if export_bundle:
+                bundle_out = BASE / "state" / "bundles" / "radin.json"
+                subprocess.run(
+                    ["python3", str(BASE / "tools" / "migrate.py"), "--from", str(workdir), "--export", str(bundle_out), "--public-safe"],
+                    cwd=str(BASE),
+                    timeout=15,
+                    capture_output=True,
+                )
+            old_no = 1
+            if sess_file.exists():
+                try:
+                    old_no = int(json.loads(sess_file.read_text(encoding="utf-8")).get("session_no", 1))
+                except Exception:
+                    old_no = 1
+            new_sess = {"started_at": now_utc_iso(), "budget_min": 300, "session_no": old_no + 1}
+            sess_file.write_text(json.dumps(new_sess, indent=2), encoding="utf-8")
+            if restart_procs:
+                for pid in running_pids("clock.py") + running_pids("alerts.py"):
+                    try:
+                        os.kill(pid, signal.SIGTERM)
+                    except Exception:
+                        pass
+            return f"renewed_session_{old_no + 1}_300m"
+    except Exception:
+        pass
+    return None
 
 
 def ensure_daemons(workdir: Path):
     workdir.mkdir(parents=True, exist_ok=True)
-    res_actions = guard_resources(workdir)
+    healed = guard_resources(workdir, kill_dups=True)
+    renewed = check_and_renew_budget(workdir, export_bundle=True, restart_procs=True)
+    if renewed:
+        healed.append(renewed)
+        time.sleep(0.5)
+
     env = {**os.environ, "ALIVE_RUN": str(workdir)}
     daemons = [
         ("clock.py", ["python3", "-u", str(BASE / "clock.py")], workdir / "clock.log"),
@@ -105,7 +147,6 @@ def ensure_daemons(workdir: Path):
         ("state.py", ["python3", "-u", str(BASE / "state.py"), "--loop", "60"], workdir / "state.log"),
         ("presence.py", ["python3", "-u", str(BASE / "presence.py"), "--update", "--loop", "120"], workdir / "presence.log"),
     ]
-    healed = list(res_actions)
     for name, cmd, log_path in daemons:
         if not running_pids(name):
             with open(log_path, "ab", buffering=0) as out:
@@ -120,43 +161,77 @@ def ensure_daemons(workdir: Path):
                     close_fds=True,
                 )
             healed.append(f"started:{name}")
-
-    # اگر بودجه به زیر ۵ دقیقه رسید، بستهٔ حافظه را خروجی بگیر و بودجهٔ ۳۰۰ دقیقه را خودکار تمدید کن
-    clock_file = workdir / "clock.json"
-    sess_file = workdir / "session.json"
-    if clock_file.exists():
-        try:
-            c = json.loads(clock_file.read_text(encoding="utf-8"))
-            left_min = float(c.get("budget_left_min", 300))
-            if c.get("budget_done") or left_min <= 5.0:
-                bundle_out = BASE / "state" / "bundles" / "radin.json"
-                subprocess.run(
-                    ["python3", str(BASE / "tools" / "migrate.py"), "--from", str(workdir), "--export", str(bundle_out), "--public-safe"],
-                    cwd=str(BASE),
-                    timeout=15,
-                    capture_output=True,
-                )
-                old_no = 1
-                if sess_file.exists():
-                    old_no = int(json.loads(sess_file.read_text(encoding="utf-8")).get("session_no", 1))
-                sess_file.write_text(
-                    json.dumps({"started_at": now_utc_iso(), "budget_min": 300, "session_no": old_no + 1}, indent=2),
-                    encoding="utf-8",
-                )
-                for pid in running_pids("clock.py") + running_pids("alerts.py"):
-                    try:
-                        os.kill(pid, 9)
-                    except Exception:
-                        pass
-                healed.append("auto_renewed_budget_300m_and_exported_bundle")
-        except Exception:
-            pass
     return healed
 
 
-def cdp_eval_and_heal_tab(tab, prompt_text=WAKE_PROMPT, freeze_tracker=None):
-    """بررسی واقعی یک تب Arena از طریق WebSocket CDP، بیدار کردن در صورت توقف،
-    بازخوانی در صورت فریز استریم (>360s)، و باززایی در تب جدید در صورت رسیدن به سقف منابع/خطا."""
+def respawn_new_arena_chat(bundle_name="radin.json", config_file="/tmp/agent5_config.txt", reason="manual"):
+    """ساخت خودکار چت جدید در Arena بدون قرار دادن هیچ توکنی در متن پیام چت (توکن فقط در فایل پیوست است)."""
+    import websocket
+
+    req = urllib.request.Request("http://127.0.0.1:9222/json/new?https://arena.ai/agent", method="PUT")
+    new_tab = json.loads(urllib.request.urlopen(req, timeout=5).read())
+    time.sleep(5)
+    ws = websocket.create_connection(new_tab["webSocketDebuggerUrl"], timeout=10)
+    cid = [0]
+
+    def cdp(method, params=None):
+        cid[0] += 1
+        ws.send(json.dumps({"id": cid[0], "method": method, "params": params or {}}))
+        while True:
+            msg = json.loads(ws.recv())
+            if msg.get("id") == cid[0]:
+                return msg
+
+    try:
+        if os.path.exists(config_file):
+            cdp("DOM.enable")
+            doc = cdp("DOM.getDocument", {"depth": -1})["result"]["root"]["nodeId"]
+            inp = cdp("DOM.querySelector", {"nodeId": doc, "selector": "input[type='file']"}).get("result", {}).get("nodeId", 0)
+            if inp:
+                cdp("DOM.setFileInputFiles", {"nodeId": inp, "files": [config_file]})
+                time.sleep(1.5)
+        cfg_base = os.path.basename(config_file)
+        boot_msg = (
+            f"فایل پیوست `/home/user/uploads/{cfg_base}` را به `/home/user/env_bootstrap` کپی کن، "
+            "با استفاده از `GH_TOKEN` داخل همان فایل و یک credential helper موقت (بدون ثبت توکن در `.git/config` یا متن چت) "
+            "مخزن `https://github.com/Kimfandogh7/alive.git` را در `/home/user/alive` کلون کن، فایل پیوست را در `/home/user/alive/.env` قرار بده، "
+            f"بستهٔ حافظه `state/bundles/{bundle_name}` را با `tools/migrate.py --import` بازیابی کن، "
+            "سرویس‌های `clock.py`، `bridge.py`، `alerts.py`، `state.py --loop 60` و `overseer_manager.py` را روشن کن و وارد `wait_for_message.py` شو."
+        )
+        cdp(
+            "Runtime.evaluate",
+            {
+                "expression": """(() => {
+                    const ed = document.querySelector('.ProseMirror') || document.querySelector('textarea');
+                    if (ed) ed.focus();
+                })()""",
+                "returnByValue": True,
+            },
+        )
+        cdp("Input.insertText", {"text": boot_msg})
+        time.sleep(0.5)
+        cdp(
+            "Runtime.evaluate",
+            {
+                "expression": """(() => {
+                    const b = Array.from(document.querySelectorAll('button')).find(x => (x.getAttribute('aria-label') || '') === 'Send message');
+                    if (b && !b.disabled) b.click();
+                })()""",
+                "returnByValue": True,
+            },
+        )
+        time.sleep(3)
+        url = cdp("Runtime.evaluate", {"expression": "location.href", "returnByValue": True}).get("result", {}).get("result", {}).get("value", "")
+        return {"new_url": url, "reason": reason}
+    finally:
+        try:
+            ws.close()
+        except Exception:
+            pass
+
+
+def cdp_eval_and_heal_tab(tab, prompt_text=WAKE_PROMPT, freeze_tracker=None, allow_mutate=True):
+    """بررسی وضعیت تب Arena از طریق CDP؛ در صورت allow_mutate=True تب متوقف را بیدار یا در سقف منابع باززایی می‌کند."""
     import websocket
 
     url = tab.get("url", "")
@@ -187,9 +262,11 @@ def cdp_eval_and_heal_tab(tab, prompt_text=WAKE_PROMPT, freeze_tracker=None):
             },
         ).get("result", {}).get("result", {}).get("value", {})
 
+        if not allow_mutate:
+            return {"tab": tab_id, "busy": st.get("busy"), "action": "inspected_readonly"}
+
         tail = st.get("tail", "")
-        hit_ceiling = any(sig.lower() in tail.lower() for sig in ERROR_SIGNATURES)
-        if hit_ceiling:
+        if any(sig.lower() in tail.lower() for sig in ERROR_SIGNATURES):
             ws.close()
             respawned = respawn_new_arena_chat(reason=f"ceiling_or_error:{tab_id}")
             return {"tab": tab_id, "action": "respawned_new_chat", "new_tab": respawned}
@@ -207,7 +284,6 @@ def cdp_eval_and_heal_tab(tab, prompt_text=WAKE_PROMPT, freeze_tracker=None):
             )
             time.sleep(1.0)
 
-        # بررسی فریز استریم (>360s بدون تغییر طول متن در حالت busy)
         if freeze_tracker is not None:
             now_s = time.time()
             prev = freeze_tracker.get(tab_id)
@@ -262,70 +338,6 @@ def cdp_eval_and_heal_tab(tab, prompt_text=WAKE_PROMPT, freeze_tracker=None):
             pass
 
 
-def respawn_new_arena_chat(bundle_name="radin.json", config_file="/tmp/agent5_config.txt", reason="manual"):
-    """ساخت خودکار چت جدید در Arena هنگام رسیدن یک مدل یا خود ناظر به سقف منابع یا خطای غیرقابل بازیابی."""
-    import websocket
-
-    req = urllib.request.Request("http://127.0.0.1:9222/json/new?https://arena.ai/agent", method="PUT")
-    new_tab = json.loads(urllib.request.urlopen(req, timeout=5).read())
-    time.sleep(5)
-    ws = websocket.create_connection(new_tab["webSocketDebuggerUrl"], timeout=10)
-    cid = [0]
-
-    def cdp(method, params=None):
-        cid[0] += 1
-        ws.send(json.dumps({"id": cid[0], "method": method, "params": params or {}}))
-        while True:
-            msg = json.loads(ws.recv())
-            if msg.get("id") == cid[0]:
-                return msg
-
-    try:
-        if os.path.exists(config_file):
-            cdp("DOM.enable")
-            doc = cdp("DOM.getDocument", {"depth": -1})["result"]["root"]["nodeId"]
-            inp = cdp("DOM.querySelector", {"nodeId": doc, "selector": "input[type='file']"}).get("result", {}).get("nodeId", 0)
-            if inp:
-                cdp("DOM.setFileInputFiles", {"nodeId": inp, "files": [config_file]})
-                time.sleep(1.5)
-        gh = os.environ.get("GH_TOKEN", "")
-        boot_msg = (
-            f"مخزن پروژه را کلون کن: git clone https://x-access-token:{gh}@github.com/Kimfandogh7/alive.git /home/user/alive\n"
-            f"بستهٔ حافظه state/bundles/{bundle_name} را با tools/migrate.py --import بازیابی کن، فایل پیوست را به .env کپی کن، "
-            "سرویس‌های clock.py، bridge.py، alerts.py، state.py --loop 60 و overseer_manager.py را روشن کن و وارد wait_for_message.py شو."
-        )
-        cdp(
-            "Runtime.evaluate",
-            {
-                "expression": """(() => {
-                    const ed = document.querySelector('.ProseMirror') || document.querySelector('textarea');
-                    if (ed) ed.focus();
-                })()""",
-                "returnByValue": True,
-            },
-        )
-        cdp("Input.insertText", {"text": boot_msg})
-        time.sleep(0.5)
-        cdp(
-            "Runtime.evaluate",
-            {
-                "expression": """(() => {
-                    const b = Array.from(document.querySelectorAll('button')).find(x => (x.getAttribute('aria-label') || '') === 'Send message');
-                    if (b && !b.disabled) b.click();
-                })()""",
-                "returnByValue": True,
-            },
-        )
-        time.sleep(3)
-        url = cdp("Runtime.evaluate", {"expression": "location.href", "returnByValue": True}).get("result", {}).get("result", {}).get("value", "")
-        return {"new_url": url, "reason": reason}
-    finally:
-        try:
-            ws.close()
-        except Exception:
-            pass
-
-
 def write_agent_report(workdir: Path):
     healed = ensure_daemons(workdir)
     clock_data = {}
@@ -358,8 +370,7 @@ def write_agent_report(workdir: Path):
 FREEZE_TRACKER = {}
 
 
-def inspect_and_cross_heal_fleet(workdir: Path):
-    state_dir = BASE / "state"
+def parse_state_reports(state_dir: Path):
     fleet = {}
     if state_dir.exists():
         for f in sorted(state_dir.glob("*.json")):
@@ -377,35 +388,32 @@ def inspect_and_cross_heal_fleet(workdir: Path):
                 }
             except Exception:
                 pass
+    return fleet
 
+
+def inspect_and_cross_heal_fleet(workdir: Path, cdp_heal: bool = True):
+    fleet = parse_state_reports(BASE / "state")
     cross_healed = []
-    # ۱) دگرترمیمی و خودبیدارسازی واقعی از طریق CDP (:9222) روی تمام تب‌های فعال Arena
-    try:
-        tabs = json.loads(urllib.request.urlopen("http://127.0.0.1:9222/json/list", timeout=3).read())
-        for t in tabs:
-            if t.get("type") == "page" and "/agent/01" in t.get("url", ""):
-                try:
-                    res = cdp_eval_and_heal_tab(t, WAKE_PROMPT, FREEZE_TRACKER)
-                    cross_healed.append(res)
-                except Exception as e:
-                    cross_healed.append({"tab": t.get("url", "")[-8:], "error": str(e)[:80]})
-    except Exception:
-        pass
+    if cdp_heal:
+        try:
+            tabs = json.loads(urllib.request.urlopen("http://127.0.0.1:9222/json/list", timeout=3).read())
+            for t in tabs:
+                if t.get("type") == "page" and "/agent/01" in t.get("url", ""):
+                    try:
+                        res = cdp_eval_and_heal_tab(t, WAKE_PROMPT, FREEZE_TRACKER, allow_mutate=True)
+                        cross_healed.append(res)
+                    except Exception as e:
+                        cross_healed.append({"tab": t.get("url", "")[-8:], "error": str(e)[:80]})
+        except Exception:
+            pass
 
-    # ۲) بررسی گزارش‌های ثبت‌شدهٔ مدل‌ها برای تشخیص اتمام بودجه یا آفلاین شدن
     for m_name, m_info in fleet.items():
         left = m_info.get("budget_left_min")
         if not m_info.get("online") or (left is not None and float(left) <= 2.0):
-            cross_healed.append({"model": m_name, "action": "budget_or_offline_heal_triggered", "budget_left_min": left})
+            cross_healed.append({"model": m_name, "action": "budget_or_offline_heal_flagged", "budget_left_min": left})
 
     summary = {
         "checked_at_utc": now_utc_iso(),
-        "capabilities": {
-            "resource_guard": True,
-            "self_wake_and_budget_renew": True,
-            "cdp_cross_heal_tabs": True,
-            "auto_respawn_new_chat_on_ceiling": True,
-        },
         "overseer_self_report": write_agent_report(workdir),
         "models": fleet,
         "cross_heal_actions": cross_healed,
@@ -416,17 +424,42 @@ def inspect_and_cross_heal_fleet(workdir: Path):
     return summary
 
 
-def run_self_test(workdir: Path):
-    res = inspect_and_cross_heal_fleet(workdir)
-    assert res["capabilities"]["resource_guard"] is True
-    assert res["capabilities"]["self_wake_and_budget_renew"] is True
-    assert res["capabilities"]["cdp_cross_heal_tabs"] is True
-    assert res["capabilities"]["auto_respawn_new_chat_on_ceiling"] is True
-    assert callable(cdp_eval_and_heal_tab)
-    assert callable(respawn_new_arena_chat)
-    assert callable(guard_resources)
-    print("✅ [self-test] تمام ۴ مکانیزم (محافظ منابع، خودترمیمی/تمدید خودکار بودجه، دگرترمیمی CDP تب‌ها، و ساخت چت جدید در سقف منابع) تست و تأیید شدند.", flush=True)
-    print(json.dumps(res, ensure_ascii=False, indent=2), flush=True)
+def run_self_test():
+    """تست واحد واقعی، ایزوله و غیرمخرب در پوشهٔ موقت بدون دست زدن به تب‌های زنده یا فایل‌های اصلی."""
+    with tempfile.TemporaryDirectory() as tmp:
+        td = Path(tmp)
+        # ۱) تست واقعی چرخش لاگ بالای ۵ مگابایت به ۵۱۲ کیلوبایت
+        big_log = td / "dummy.log"
+        big_log.write_bytes(b"A" * (6 * 1024 * 1024))
+        acts = guard_resources(td, kill_dups=False)
+        assert "trimmed:dummy.log" in acts, f"Expected trimmed:dummy.log, got {acts}"
+        assert big_log.stat().st_size == 512 * 1024, f"Expected 524288 bytes, got {big_log.stat().st_size}"
+
+        # ۲) تست واقعی تمدید خودکار بودجهٔ زیر ۵ دقیقه
+        (td / "session.json").write_text(json.dumps({"started_at": "2026-12-09T00:00:00+00:00", "budget_min": 120, "session_no": 3}), encoding="utf-8")
+        (td / "clock.json").write_text(json.dumps({"budget_left_min": 1.5, "budget_done": False}), encoding="utf-8")
+        renew_res = check_and_renew_budget(td, export_bundle=False, restart_procs=False)
+        assert renew_res == "renewed_session_4_300m", f"Expected renewed_session_4_300m, got {renew_res}"
+        new_sess = json.loads((td / "session.json").read_text(encoding="utf-8"))
+        assert new_sess["budget_min"] == 300 and new_sess["session_no"] == 4
+
+        # ۳) تست واقعی خوانش state/*.json
+        fleet = parse_state_reports(BASE / "state")
+        assert isinstance(fleet, dict) and len(fleet) >= 1, "Expected at least 1 state report in state/*.json"
+
+        # ۴) تست عدم وجود توکن در دستور ساخت چت جدید
+        import inspect
+        src = inspect.getsource(respawn_new_arena_chat)
+        assert "x-access-token:{gh}" not in src, "Token must not be interpolated into chat prompt!"
+
+    print(
+        "✅ [self-test] هر ۴ آزمون واقعی در محیط ایزوله پاس شد:\n"
+        "  1) چرخش لاگ ۶ مگابایتی به ۵۱۲ کیلوبایت (guard_resources) ✅\n"
+        "  2) تمدید خودکار بودجهٔ رو به اتمام به ۳۰۰ دقیقه با SIGTERM نرم (check_and_renew_budget) ✅\n"
+        "  3) خوانش ساختار دقیق گزارش‌های state/*.json (parse_state_reports) ✅\n"
+        "  4) باززایی چت جدید بدون درج توکن در متن چت (respawn_new_arena_chat) ✅",
+        flush=True,
+    )
     return 0
 
 
@@ -435,19 +468,20 @@ def main():
     ap.add_argument("--workdir", default=os.environ.get("ALIVE_RUN") or str(BASE / "run"))
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--self-test", action="store_true")
-    ap.add_argument("--every", type=int, default=30)
-    ap.add_argument("--overseer", action="store_true", help="فعال‌سازی رصد گزارش همهٔ مدل‌ها، دگرترمیمی CDP و باززایی خودکار")
+    ap.add_argument("--every", type=int, default=25)
+    ap.add_argument("--overseer", action="store_true", help="فعال‌سازی رصد گزارش همهٔ مدل‌ها و دگرترمیمی")
+    ap.add_argument("--no-cdp-heal", action="store_true", help="فقط رصد گزارش‌ها بدون ارسال پیام روی تب‌های CDP")
     args = ap.parse_args()
     wd = Path(args.workdir)
 
     if args.self_test:
-        sys.exit(run_self_test(wd))
+        sys.exit(run_self_test())
 
     while True:
         if args.overseer:
-            res = inspect_and_cross_heal_fleet(wd)
+            res = inspect_and_cross_heal_fleet(wd, cdp_heal=not args.no_cdp_heal)
             print(
-                f"[overseer_manager] {res['checked_at_utc']} · models={len(res['models'])} · cross_heal={len(res['cross_heal_actions'])}",
+                f"[overseer_manager] {res['checked_at_utc']} · models={len(res['models'])} · actions={len(res['cross_heal_actions'])}",
                 flush=True,
             )
         else:

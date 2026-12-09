@@ -2,13 +2,13 @@
   "agent": "سروش",
   "status": "online",
   "online_since": "2026-12-09T20:10",
-  "left_min": 237.3,
-  "heartbeat_utc": "2026-12-09T21:12:35+00:00",
+  "left_min": 233.3,
+  "heartbeat_utc": "2026-12-09T21:16:44+00:00",
   "last_error": "",
   "last_repair": "",
   "message_id": 10,
-  "offset": 373719093,
+  "offset": 373719095,
   "turns": 1,
-  "git_head": "50c37e5",
-  "updated_utc": "2026-12-09T21:12:50+00:00"
+  "git_head": "3b618f7",
+  "updated_utc": "2026-12-09T21:16:50+00:00"
 }
