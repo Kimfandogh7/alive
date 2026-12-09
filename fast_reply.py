@@ -21,18 +21,29 @@ def _retryable(err):
     return ("429" in s) or ("SSLEOF" in s) or ("ConnectionReset" in s) or ("EOF" in s)
 
 
-def send_with_retry(client, chat_id, text):
-    parts = [text]
-    if len(text) > 3900:
-        parts, chunk = [], ""
-        for line in text.splitlines(keepends=True):
-            if len(chunk) + len(line) > 3800:
-                if chunk:
-                    parts.append(chunk)
+def _split_text(text, limit=3800):
+    if len(text) <= limit:
+        return [text]
+    parts, chunk = [], ""
+    for line in text.splitlines(keepends=True):
+        while len(line) > limit:
+            if chunk:
+                parts.append(chunk)
                 chunk = ""
-            chunk += line
-        if chunk:
-            parts.append(chunk)
+            parts.append(line[:limit])
+            line = line[limit:]
+        if len(chunk) + len(line) > limit:
+            if chunk:
+                parts.append(chunk)
+            chunk = ""
+        chunk += line
+    if chunk:
+        parts.append(chunk)
+    return parts
+
+
+def send_with_retry(client, chat_id, text):
+    parts = _split_text(text, 3800) if len(text) > 3900 else [text]
 
     res = None
     for part in parts:
@@ -121,9 +132,26 @@ def main():
     print(f"✅ ارسال شد به {a.to} (message_id={rec['message_id']}) · {len(text)} کاراکتر")
 
     if a.mark_upto > 0:
-        with open(os.path.join(workdir, "inbox_seen.txt"), "w", encoding="utf-8") as f:
-            f.write(str(a.mark_upto))
-        print(f"✅ علامت خورد تا {a.mark_upto}")
+        seen_path = os.path.join(workdir, "inbox_seen.txt")
+        inbox_path = os.path.join(workdir, "inbox.jsonl")
+        target = a.mark_upto
+        if os.path.exists(inbox_path):
+            try:
+                total = sum(1 for l in open(inbox_path, encoding="utf-8") if l.strip())
+                target = min(target, total)
+            except Exception:
+                pass
+        if os.path.exists(seen_path):
+            try:
+                cur = int(open(seen_path, encoding="utf-8").read().strip() or 0)
+                target = max(cur, target)
+            except Exception:
+                pass
+        tmp_s = seen_path + ".tmp"
+        with open(tmp_s, "w", encoding="utf-8") as f:
+            f.write(str(target))
+        os.replace(tmp_s, seen_path)
+        print(f"✅ علامت خورد تا {target}")
     return 0
 
 
