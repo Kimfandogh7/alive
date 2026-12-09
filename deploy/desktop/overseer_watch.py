@@ -89,7 +89,7 @@ def inspect_cdp_tabs(click_keep_working=False, seen_walls=None, auto_wake=False,
                 const lbl = (e.getAttribute('aria-label') || e.getAttribute('title') || e.innerText || '').trim();
                 return r.width > 0 && (/stop|توقف/i.test(lbl) || !!e.querySelector('rect'));
               });
-              const ta = document.querySelector('textarea');
+              const ta = document.querySelector('textarea, [contenteditable="true"], [role="textbox"]');
               const hasTextarea = !!ta && !ta.disabled;
               const iframes = Array.from(document.querySelectorAll('iframe[src*="challenges.cloudflare.com"], iframe[src*="recaptcha/api2/anchor"], iframe[src*="recaptcha/enterprise/anchor"]'));
               const hasWall = iframes.some(f => {
@@ -133,7 +133,10 @@ def inspect_cdp_tabs(click_keep_working=False, seen_walls=None, auto_wake=False,
 
 def run_cycle(args, seen_walls, tab_state):
     if args.pull:
-        os.system(f"git -C {BASE} pull --ff-only --quiet")
+        os.system(
+            f"git -C {BASE} -c credential.helper='!f() {{ echo username=x-access-token; echo password=$GH_TOKEN; }}; f' "
+            f"pull --ff-only --quiet 2>/dev/null || true"
+        )
     res = watch_check.evaluate(
         stale_min=args.stale_min,
         low_budget_min=args.low_budget_min,

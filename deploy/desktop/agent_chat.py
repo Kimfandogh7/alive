@@ -82,15 +82,15 @@ def main():
         keep_working(c)
         time.sleep(1.0)
     # Page.enable و Runtime.enable لازم نیستند و روی صفحهٔ شلوغ پاسخ نمی‌دهند.
-    # فوکوس روی کادر ورودی
-    ok = c.js("""(()=>{const t=document.querySelector('textarea');if(!t)return 'no-textarea';
+    # فوکوس روی کادر ورودی (پشتیبانی از textarea و ادیتور جدید ProseMirror/tiptap در Arena)
+    ok = c.js("""(()=>{const t=document.querySelector('textarea, [contenteditable="true"], [role="textbox"]');if(!t)return 'no-textarea';
         t.focus();return 'focused';})()""")
     print("فوکوس:", ok, flush=True)
     if ok != "focused":
         sys.exit(2)
     c.call("Input.insertText", text=text)
     time.sleep(a.wait)
-    n = c.js("""(()=>{const t=document.querySelector('textarea');return t?t.value.length:-1;})()""")
+    n = c.js("""(()=>{const t=document.querySelector('textarea, [contenteditable="true"], [role="textbox"]');if(!t)return -1;return (t.value!==undefined?t.value:(t.innerText||'')).length;})()""")
     print("طولِ متن در کادر:", n, "· متنِ ورودی:", len(text), flush=True)
     if a.send:
         c.call("Input.dispatchKeyEvent", type="keyDown", key="Enter", code="Enter",

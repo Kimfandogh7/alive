@@ -99,13 +99,27 @@ def ensure_chrome():
         log("مرورگری نیست — `python3 -m playwright install chromium` لازم است")
         return
     Path(prof).mkdir(parents=True, exist_ok=True)
+    pref = Path(prof) / "Default" / "Preferences"
+    if pref.exists():
+        try:
+            d = json.loads(pref.read_text(encoding="utf-8"))
+            d.setdefault("profile", {})["exit_type"] = "Normal"
+            d["profile"]["exited_cleanly"] = True
+            d["translate_allowlists"] = {}
+            d["translate"] = {"enabled": False}
+            pref.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        except Exception:
+            pass
     log(f"مرورگر مرده — بالا می‌آورم ({use})")
     subprocess.Popen(
-        f"setsid nohup env DISPLAY=:99 {use} --no-sandbox --disable-gpu --disable-dev-shm-usage "
-        f"--no-first-run --no-default-browser-check --disable-session-crashed-bubble "
-        f"--window-position=0,0 --window-size=1150,690 --disable-translate --disable-features=CalculateNativeWinOcclusion,Translate,TranslateUI,OptimizationHints --remote-debugging-port=9222 --remote-allow-origins=* "
-        # پرچم‌های تست‌شدهٔ بیدار (Chromium 153): WebGL نرم‌افزاری + X11؛ WebRTC عمداً دست‌نخورده
-        f"--ozone-platform=x11 --use-angle=swiftshader --enable-unsafe-swiftshader "
+        f"setsid nohup env DISPLAY=:99 LP_NUM_THREADS=2 {use} --no-sandbox --disable-dev-shm-usage "
+        f"--no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-crash-restore-bubble "
+        f"--safebrowsing-disable-auto-update --disable-component-update --disk-cache-dir=/var/tmp/chrome_cache --disk-cache-size=33554432 "
+        f"--window-position=0,0 --window-size=1150,690 --force-device-scale-factor=1 "
+        f"--disable-translate --disable-features=CalculateNativeWinOcclusion,Translate,TranslateUI,OptimizationHints,WebUIOmniboxPopup,WebUIOmniboxAimPopup,WebUIOmniboxFullPopup,kWebUIOmniboxPopup,kWebUIOmniboxAimPopup,kWebUIOmniboxFullPopup "
+        f"--remote-debugging-port=9222 --remote-allow-origins=* "
+        # Mesa llvmpipe (libegl-mesa0 + libgl1-mesa-dri) بدون تداخل SwiftShader + بدون GPU compositing سنگین
+        f"--ozone-platform=x11 --use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist --disable-gpu-compositing "
         f"--enable-features=WebRtcHideLocalIpsWithMdns "
         f"--user-data-dir={prof} about:blank > {RUN}/chrome.log 2>&1 &", shell=True)
     time.sleep(4)

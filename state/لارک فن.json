@@ -1,8 +1,8 @@
 {
   "agent": "لارک فن",
-  "status": "online",
+  "status": "offline",
   "online_since": "2026-12-09T11:30",
-  "left_min": 299.4,
+  "left_min": 0.0,
   "heartbeat_utc": "2026-12-09T11:30:38+00:00",
   "last_error": "",
   "last_repair": "",
@@ -10,5 +10,5 @@
   "offset": 102537640,
   "turns": 0,
   "git_head": "3b26988",
-  "updated_utc": "2026-12-09T11:30:51+00:00"
+  "updated_utc": "2026-12-09T12:40:06+00:00"
 }
