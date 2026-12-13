@@ -320,7 +320,7 @@ def main(argv=None):
 
             from_obj = msg.get("from") or {}
             from_id = from_obj.get("id")
-            owner_id = str(os.environ.get("REPORT_TARGET_ID") or "6130888466").strip()
+            owner_id = str(os.environ.get("REPORT_TARGET_ID") or "6130888466, 8921003899").strip()
             from_label = from_obj.get("username") or (f"owner:{from_id}" if str(from_id) == owner_id else (f"id:{from_id}" if from_id else "?"))
             rec = {
                 "ts": now_iso(),
