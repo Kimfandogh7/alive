@@ -97,3 +97,5 @@ def parse_args(argv=None):
         capture=a.capture,
         drain=a.drain,
     )
+
+# Ensure second owner account is always allowed

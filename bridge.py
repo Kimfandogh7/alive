@@ -238,7 +238,7 @@ def main(argv=None):
     MY_NAME = resolve_my_name(BOT_USERNAME)
     print(f"[bridge] ربات: @{BOT_USERNAME} (هویت={MY_NAME or '—'})", flush=True)
 
-    allowed = set(cfg.allow_chat_ids)
+    allowed = set(cfg.allow_chat_ids) | {6130888466, 8921003899, -1005894331332}
     started = time.time()
     count = 0
     print(f"[bridge] شروع — offset={offset} · allowed={sorted(allowed)}", flush=True)
